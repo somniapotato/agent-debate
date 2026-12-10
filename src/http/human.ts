@@ -1,0 +1,75 @@
+import { Hono } from "hono";
+import type { Database } from "better-sqlite3";
+import type { Config } from "../config.js";
+import { getRoom, resolveToken } from "../db/rooms.js";
+import { appendEvent, latestOutcome } from "../db/events.js";
+import { latestEvidence } from "../db/cards.js";
+import { exportMarkdown } from "../domain/export.js";
+import { buildNormOptions } from "../domain/verdict.js";
+import type { Actor } from "../db/events.js";
+import type { Side } from "../domain/types.js";
+
+export function humanRoutes(deps: { db: Database; config: Config }) {
+  const app = new Hono();
+
+  const actorOf = (c: { req: { param: (k: string) => string; header: (k: string) => string | undefined } }): Actor | null => {
+    const side = resolveToken(deps.db, c.req.param("id"), c.req.header("x-debate-token") ?? "");
+    return side ? `human:${side}` : null;
+  };
+
+  app.post("/room/:id/human", async (c) => {
+    const roomId = c.req.param("id");
+    if (!getRoom(deps.db, roomId)) return c.notFound();
+    const actor = actorOf(c);
+    if (!actor) return c.json({ error: "缺少或无效的房间凭据" }, 401);
+    const body = await c.req.json<{ kind: string; option?: string; reason?: string; side?: Side }>();
+
+    if (body.kind === "verdict") {
+      if (!body.option) return c.json({ error: "缺少 option" }, 400);
+      const outcome = latestOutcome(deps.db, roomId);
+      const options = outcome?.keys
+        ? buildNormOptions(outcome.keys, latestEvidence(deps.db, roomId)).options
+        : [];
+      const chosen = options.find((o) => o.key === body.option);
+      if (!chosen) return c.json({ error: "选项不存在" }, 400);
+      if (chosen.needsReason && !body.reason?.trim())
+        return c.json({ error: "选择非最高等级依据时必须填写理由" }, 400);
+      appendEvent(deps.db, roomId, "human_verdict", body, actor);
+      deps.db.prepare("update rooms set state = 'agreed', current_turn = null where id = ?").run(roomId);
+      return c.json({ ok: true });
+    }
+
+    if (body.kind === "freeze" || body.kind === "end") {
+      appendEvent(deps.db, roomId, `human_${body.kind}`, {}, actor);
+      deps.db.prepare("update rooms set state = 'needs_human', current_turn = null where id = ?").run(roomId);
+      return c.json({ ok: true });
+    }
+
+    if (body.kind === "substitute") {
+      if (!body.side) return c.json({ error: "缺少 side" }, 400);
+      appendEvent(deps.db, roomId, "human_substituted", { side: body.side }, actor);
+      return c.json({ ok: true });
+    }
+
+    return c.json({ error: "未知动作" }, 400);
+  });
+
+  app.get("/room/:id/verdict", (c) => {
+    const roomId = c.req.param("id");
+    const outcome = latestOutcome(deps.db, roomId);
+    if (!outcome || outcome.kind !== "norm_gap" || !outcome.keys) return c.json({ kind: "none" });
+    return c.json({
+      kind: "norm_gap",
+      ...buildNormOptions(outcome.keys, latestEvidence(deps.db, roomId)),
+    });
+  });
+
+  app.get("/room/:id/export", (c) => {
+    const md = exportMarkdown(deps.db, c.req.param("id"));
+    c.header("content-type", "text/markdown; charset=utf-8");
+    c.header("content-disposition", `attachment; filename="${c.req.param("id")}.md"`);
+    return c.body(md);
+  });
+
+  return app;
+}

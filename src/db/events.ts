@@ -31,6 +31,21 @@ export function appendEvent(
   return { roomId, seq, ts: now, type, payload, actor };
 }
 
+export interface LatestOutcome {
+  kind: string;
+  keys?: string[];
+}
+
+export function latestOutcome(db: Database, roomId: string): LatestOutcome | null {
+  const row = db
+    .prepare(
+      "select payload_json from events where room_id = ? and type = 'reconciled' order by seq desc limit 1",
+    )
+    .get(roomId) as { payload_json: string } | undefined;
+  if (!row) return null;
+  return (JSON.parse(row.payload_json).outcome as LatestOutcome) ?? null;
+}
+
 export function listEvents(db: Database, roomId: string, after: number): EventRecord[] {
   const rows = db
     .prepare("select * from events where room_id = ? and seq > ? order by seq asc")
