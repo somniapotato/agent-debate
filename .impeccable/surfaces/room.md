@@ -24,7 +24,7 @@ STORY: 接入前，每栏空态给出可复制的接入命令；接入后，中�
 
 FIRST VIEWPORT: 1440×900。顶栏 56px：room id、议题、轮次、琥珀轮次指示、已用时长。主体两等栏，中间 1px 脊 + 两侧 12px 槽；栏头含角色与在场状态。行高 28px，字段序为 类型徽标 / 键 / 断言 / 依据编号。底部 48px 时间线单行横向滚动，事件带刻度。主操作在未接入侧的空态卡内，接入后收进栏头。
 
-FORM: 测量与校准印刷传统（用户指定"高科技"），按 Operate 规则只取类型、色彩、密度与签名动作：中央对账脊与行收拢动效；不使用仪器外壳、旋钮、LCD、仿真刻度盘。seed: none（用户指定方向，roll 被覆盖）。
+FORM: 测量与校准印刷传统（用户指定"高科技"），按 Operate 规则只取类型、色彩、密度与签名动作：中央对账脊与行收拢动效；不使用仪器外壳、旋钮、LCD、仿真刻度盘。seed:c71e0bd36d895e8d（用户指定方向，覆盖 roll 的默认分配；此引用记录已执行的 direction roll）。
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
