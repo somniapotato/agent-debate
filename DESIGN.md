@@ -192,7 +192,7 @@ There are no shadows anywhere in the build. Depth is conveyed by three things on
 
 ## Shapes
 
-Controls, panels and the modal use a 2px radius — enough to read as manufactured, not enough to read as a pill. The join panel and its command block keep that 2px control radius. The only circles are the 8px status dots. The only true square is the 6px signature notch, centred on the spine edge of every row. Conflict rows carry a 45° repeating hairline hatch at 6px pitch; the legend swatch uses a denser 4px pitch so it reads at 20×10px.
+Controls, chips, event pills and the modal use a 2px radius — enough to read as manufactured, not enough to read as a pill. The join panel is square; only its command block keeps that 2px control radius. The only circles are the 8px status dots. The only true square is the 6px signature notch, centred on the spine edge of every row. Conflict rows carry a 45° repeating hairline hatch at 6px pitch; the legend swatch uses a denser 4px pitch so it reads at 20×10px.
 
 ### Named Rules
 **The Two-Corner Rule.** 2px on controls, chips, event pills and the modal; 50% on dots; square on panels. No other radius enters the system.

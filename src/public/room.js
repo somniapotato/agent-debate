@@ -497,6 +497,8 @@
   function setState(state, turnText) {
     root.dataset.state = state;
     if (turnText) setTurnLabel(turnText);
+    const turnDot = document.querySelector(".roomhead .turn .dot");
+    if (turnDot) turnDot.classList.toggle("live", state === "turn_p" || state === "turn_r");
     syncActions();
   }
 
