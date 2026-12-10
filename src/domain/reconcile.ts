@@ -12,7 +12,7 @@ export type Outcome =
   | { kind: "different_question" }
   | { kind: "fact_gap"; keys: string[] }
   | { kind: "norm_gap"; keys: string[] }
-  | { kind: "unreachable"; keys: string[]; axis: "fact" | "norm" | "both" }
+  | { kind: "unreachable"; keys: string[]; axis: "fact" | "norm" | "both" | "none" }
   | { kind: "invalid"; side: Side; errors: string[] }
   | { kind: "bad_derivation"; side: Side; keys: string[] }
   | { kind: "single_sided"; keys: string[] };
@@ -37,10 +37,21 @@ export interface ReconcileResult {
 }
 
 function sameSet(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false;
-  const sa = [...a].sort();
-  const sb = [...b].sort();
-  return sa.every((x, i) => x === sb[i]);
+  const sa = new Set(a);
+  const sb = new Set(b);
+  if (sa.size !== sb.size) return false;
+  for (const x of sa) if (!sb.has(x)) return false;
+  return true;
+}
+
+function rowEvidenceIssue(
+  row: StoredRow,
+  evidence: Map<string, EvidenceRecord>,
+): string | null {
+  if (row.status === "no-access") return null;
+  if (row.kind !== "C" && row.evidence.length === 0) return `行 ${row.key} 缺少依据`;
+  if (row.evidence.some((code) => !evidence.has(code))) return `行 ${row.key} 的依据编号无法解析`;
+  return null;
 }
 
 export function reconcile(input: ReconcileInput): ReconcileResult {
@@ -53,18 +64,18 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     if (errors?.length) return { outcome: { kind: "invalid", side, errors }, rows: [] };
   }
 
-  const byKey = {
-    P: new Map(cards.P.map((r) => [r.key, r])),
-    R: new Map(cards.R.map((r) => [r.key, r])),
+  const byPair: Record<Side, Map<string, StoredRow>> = {
+    P: new Map(cards.P.map((r): [string, StoredRow] => [`${r.kind}:${r.key}`, r])),
+    R: new Map(cards.R.map((r): [string, StoredRow] => [`${r.kind}:${r.key}`, r])),
   };
-  const keys = [...new Set([...byKey.P.keys(), ...byKey.R.keys()])];
+  const pairKeys = [...new Set([...byPair.P.keys(), ...byPair.R.keys()])];
   const verdicts: RowVerdict[] = [];
 
-  for (const key of keys) {
-    const p = byKey.P.get(key);
-    const r = byKey.R.get(key);
+  for (const pairKey of pairKeys) {
+    const p = byPair.P.get(pairKey);
+    const r = byPair.R.get(pairKey);
+    const row = (p ?? r)!;
     const sides = [p ? "P" : null, r ? "R" : null].filter(Boolean) as Side[];
-    const kind = (p ?? r)!.kind;
     let status: RowStatus;
 
     if (!p || !r) status = "single_sided";
@@ -72,43 +83,56 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     else if (p.text === r.text && sameSet(p.evidence, r.evidence)) status = "agree";
     else status = "conflict";
 
-    if (status !== "single_sided" && status !== "unreachable") {
-      for (const side of [p, r]) {
-        if (!side || side.status === "no-access") continue;
-        if (side.evidence.some((code) => !evidence.has(code))) status = "invalid";
-      }
+    if ((p && rowEvidenceIssue(p, evidence)) || (r && rowEvidenceIssue(r, evidence))) {
+      status = "invalid";
     }
 
-    verdicts.push({ key, kind, status, sides });
+    verdicts.push({ key: row.key, kind: row.kind, status, sides });
   }
 
-  const invalidVerdicts = verdicts.filter((v) => v.status === "invalid");
-  if (invalidVerdicts.length) {
-    const side: Side = byKey.P.has(invalidVerdicts[0]!.key) ? "P" : "R";
+  const invalidOwners: Array<{ side: Side; message: string }> = [];
+  for (const side of ["P", "R"] as Side[]) {
+    for (const row of cards[side]) {
+      const message = rowEvidenceIssue(row, evidence);
+      if (message) invalidOwners.push({ side, message });
+    }
+  }
+  if (invalidOwners.length) {
     return {
       outcome: {
         kind: "invalid",
-        side,
-        errors: invalidVerdicts.map((v) => `行 ${v.key} 的依据编号无法解析`),
+        side: invalidOwners[0]!.side,
+        errors: invalidOwners.map((o) => o.message),
       },
       rows: verdicts,
     };
   }
 
+  const bothSubmitted = cards.P.length > 0 && cards.R.length > 0;
   const bad: Array<{ side: Side; key: string }> = [];
-  for (const side of ["P", "R"] as Side[]) {
-    for (const row of cards[side]) {
-      if (row.kind !== "C") continue;
-      const unresolved = row.derives.some((k) => {
-        const v = verdicts.find((x) => x.key === k);
-        return !v || v.status === "conflict";
-      });
-      if (unresolved) bad.push({ side, key: row.key });
+  if (bothSubmitted) {
+    for (const side of ["P", "R"] as Side[]) {
+      for (const row of cards[side]) {
+        if (row.kind !== "C") continue;
+        const badTarget =
+          row.derives.length === 0 ||
+          row.derives.some((key) => {
+            const v = verdicts.find((x) => x.key === key);
+            return !v || v.status !== "agree";
+          });
+        if (badTarget) bad.push({ side, key: row.key });
+      }
     }
-  }
-  for (const v of verdicts) {
-    if (v.kind !== "C" || v.status !== "conflict") continue;
-    bad.push({ side: "P", key: v.key }, { side: "R", key: v.key });
+
+    const pConclusions = cards.P.filter((row) => row.kind === "C");
+    const rConclusions = cards.R.filter((row) => row.kind === "C");
+    for (const p of pConclusions) {
+      for (const r of rConclusions) {
+        if (sameSet(p.derives, r.derives) && p.text !== r.text) {
+          bad.push({ side: "P", key: p.key }, { side: "R", key: r.key });
+        }
+      }
+    }
   }
   if (bad.length) {
     return {
@@ -129,7 +153,7 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
       outcome: {
         kind: "unreachable",
         keys: unreachable.map((v) => v.key),
-        axis: fact && norm ? "both" : fact ? "fact" : "norm",
+        axis: fact && norm ? "both" : fact ? "fact" : norm ? "norm" : "none",
       },
       rows: verdicts,
     };

@@ -108,4 +108,83 @@ describe("reconcile", () => {
     });
     expect(r.outcome).toEqual({ kind: "invalid", side: "P", errors: ["坏卡片"] });
   });
+
+  it("reports invalid for a P-owned asserted F row with no evidence", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({ evidence: [] })], R: [] },
+    });
+    expect(r.outcome).toMatchObject({ kind: "invalid", side: "P" });
+  });
+
+  it("reports invalid for an R-owned asserted F row with no evidence", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [], R: [row({ side: "R", evidence: [] })] },
+    });
+    expect(r.outcome).toMatchObject({ kind: "invalid", side: "R" });
+  });
+
+  it("does not report bad_derivation before both sides have submitted", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({}), row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] })],
+        R: [],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "single_sided", keys: ["F1", "C1"] });
+  });
+
+  it("reports bad_derivation when a conclusion derives from a single-sided row", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({}), row({ key: "F2" }), row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F2"] })],
+        R: [row({ side: "R" })],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+  });
+
+  it("does not pair rows that share a key but have different kinds", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({})], R: [row({ side: "R", kind: "N", key: "N1" })] },
+    });
+    expect(r.outcome).toEqual({ kind: "single_sided", keys: ["F1", "N1"] });
+    expect(r.rows).toEqual([
+      { key: "F1", kind: "F", status: "single_sided", sides: ["P"] },
+      { key: "N1", kind: "N", status: "single_sided", sides: ["R"] },
+    ]);
+  });
+
+  it("reports axis none when only a conclusion row is unreachable", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({}), row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] })],
+        R: [
+          row({ side: "R" }),
+          row({ side: "R", kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"], status: "no-access" }),
+        ],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "unreachable", keys: ["C1"], axis: "none" });
+  });
+
+  it("compares evidence codes as a set", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({ evidence: ["E1", "E1"] })], R: [row({ side: "R" })] },
+    });
+    expect(r.outcome).toEqual({ kind: "aligned" });
+  });
 });
