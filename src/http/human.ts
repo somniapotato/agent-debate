@@ -9,6 +9,8 @@ import { buildNormOptions } from "../domain/verdict.js";
 import type { Actor } from "../db/events.js";
 import type { Side } from "../domain/types.js";
 
+const OPERABLE_STATES = new Set(["turn_p", "turn_r", "needs_human"]);
+
 export function humanRoutes(deps: { db: Database; config: Config }) {
   const app = new Hono();
 
@@ -19,34 +21,59 @@ export function humanRoutes(deps: { db: Database; config: Config }) {
 
   app.post("/room/:id/human", async (c) => {
     const roomId = c.req.param("id");
-    if (!getRoom(deps.db, roomId)) return c.notFound();
+    const room = getRoom(deps.db, roomId);
+    if (!room) return c.notFound();
     const actor = actorOf(c);
     if (!actor) return c.json({ error: "缺少或无效的房间凭据" }, 401);
-    const body = await c.req.json<{ kind: string; option?: string; reason?: string; side?: Side }>();
+
+    let body: { kind: string; option?: string; reason?: string; side?: Side };
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "请求体不是合法 JSON" }, 400);
+    }
+    if (body === null || typeof body !== "object") {
+      return c.json({ error: "请求体不是合法 JSON" }, 400);
+    }
 
     if (body.kind === "verdict") {
+      if (room.state !== "needs_human")
+        return c.json({ error: "房间当前状态不允许裁决" }, 409);
       if (!body.option) return c.json({ error: "缺少 option" }, 400);
       const outcome = latestOutcome(deps.db, roomId);
-      const options = outcome?.keys
-        ? buildNormOptions(outcome.keys, latestEvidence(deps.db, roomId)).options
-        : [];
+      if (!outcome || outcome.kind !== "norm_gap" || !outcome.keys)
+        return c.json({ error: "当前不是规范分歧，无法用选项裁决" }, 400);
+      const options = buildNormOptions(outcome.keys, latestEvidence(deps.db, roomId)).options;
       const chosen = options.find((o) => o.key === body.option);
       if (!chosen) return c.json({ error: "选项不存在" }, 400);
       if (chosen.needsReason && !body.reason?.trim())
         return c.json({ error: "选择非最高等级依据时必须填写理由" }, 400);
+      const updated = deps.db
+        .prepare("update rooms set state = 'agreed', current_turn = null where id = ? and state = 'needs_human'")
+        .run(roomId);
+      if (updated.changes !== 1) return c.json({ error: "房间当前状态不允许裁决" }, 409);
       appendEvent(deps.db, roomId, "human_verdict", body, actor);
-      deps.db.prepare("update rooms set state = 'agreed', current_turn = null where id = ?").run(roomId);
       return c.json({ ok: true });
     }
 
     if (body.kind === "freeze" || body.kind === "end") {
+      if (!OPERABLE_STATES.has(room.state))
+        return c.json({ error: "房间已结束，不能再操作" }, 409);
+      const updated = deps.db
+        .prepare(
+          "update rooms set state = 'needs_human', current_turn = null where id = ? and state in ('turn_p','turn_r','needs_human')",
+        )
+        .run(roomId);
+      if (updated.changes !== 1) return c.json({ error: "房间已结束，不能再操作" }, 409);
       appendEvent(deps.db, roomId, `human_${body.kind}`, {}, actor);
-      deps.db.prepare("update rooms set state = 'needs_human', current_turn = null where id = ?").run(roomId);
       return c.json({ ok: true });
     }
 
     if (body.kind === "substitute") {
-      if (!body.side) return c.json({ error: "缺少 side" }, 400);
+      if (!OPERABLE_STATES.has(room.state))
+        return c.json({ error: "房间已结束，不能再操作" }, 409);
+      if (body.side !== "P" && body.side !== "R")
+        return c.json({ error: "side 必须是 P 或 R" }, 400);
       appendEvent(deps.db, roomId, "human_substituted", { side: body.side }, actor);
       return c.json({ ok: true });
     }

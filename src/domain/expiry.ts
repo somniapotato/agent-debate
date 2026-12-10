@@ -5,9 +5,19 @@ export function expireRooms(db: Database, now = Date.now()): number {
   const rows = db
     .prepare("select id from rooms where expires_at <= ? and state in ('lobby','turn_p','turn_r')")
     .all(now) as Array<{ id: string }>;
-  for (const r of rows) {
-    db.prepare("update rooms set state = 'abandoned', current_turn = null where id = ?").run(r.id);
-    appendEvent(db, r.id, "expired", {}, "system", now);
-  }
-  return rows.length;
+  let expired = 0;
+  const tx = db.transaction(() => {
+    for (const r of rows) {
+      const updated = db
+        .prepare(
+          "update rooms set state = 'abandoned', current_turn = null where id = ? and state in ('lobby','turn_p','turn_r')",
+        )
+        .run(r.id);
+      if (updated.changes !== 1) continue;
+      appendEvent(db, r.id, "expired", {}, "system", now);
+      expired++;
+    }
+  });
+  tx();
+  return expired;
 }

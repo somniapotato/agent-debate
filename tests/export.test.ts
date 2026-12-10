@@ -4,6 +4,7 @@ import { openDatabase } from "../src/db/db.js";
 import { createRoom, joinRoom } from "../src/db/rooms.js";
 import { submitCard } from "../src/domain/turn.js";
 import { exportMarkdown } from "../src/domain/export.js";
+import { appendEvent } from "../src/db/events.js";
 
 const anchor = { repo: "web-x", branch: "feat/login", commit: "3f2a1c", env: "staging" };
 let db: Database;
@@ -33,5 +34,11 @@ describe("export", () => {
     expect(md).toContain("feat/login");
     expect(md).toContain("E1");
     expect(md).toContain("时间线");
+  });
+
+  it("marks a side substituted by a human", () => {
+    appendEvent(db, roomId, "human_substituted", { side: "P" }, "human:P");
+    const md = exportMarkdown(db, roomId);
+    expect(md).toContain("（由人代填，非该侧 AI 签署）");
   });
 });

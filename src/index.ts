@@ -13,7 +13,13 @@ const db = openDatabase(config.dbPath);
 const app = createApp({ db, config });
 const server = createNodeServer(app, (req, res) => handleMcp(req, res, { db, config }));
 
-setInterval(() => expireRooms(db), 5 * 60 * 1000).unref();
+setInterval(() => {
+  try {
+    expireRooms(db);
+  } catch (err) {
+    console.error("房间过期处理失败：", err);
+  }
+}, 5 * 60 * 1000).unref();
 
 await server.listen(config.port);
 console.log(`debate listening on ${config.baseUrl}`);
