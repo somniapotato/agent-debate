@@ -196,6 +196,12 @@ export function exportMarkdown(db: Database, roomId: string): string {
 
   lines.push("## 最终卡片", "");
 
+  const decidedSides = new Set(verdict?.choices.map((choice) => choice.option.side) ?? []);
+  const settledSide =
+    decidedSides.size === 1 ? [...decidedSides][0]! : null;
+  const conclusionSettled =
+    settledSide !== null && cards[settledSide].some((row) => row.kind === "C");
+
   for (const side of ["P", "R"] as Side[]) {
     lines.push(`### ${side}${substituted(side) ? "（由人代填，非该侧 AI 签署）" : ""}`, "");
     for (const row of cards[side]) {
@@ -206,7 +212,14 @@ export function exportMarkdown(db: Database, roomId: string): string {
           : "";
       if (row.kind === "C") {
         const derives = row.derives.length ? ` ← ${row.derives.join(" ")}` : "";
-        lines.push(`- ${row.key} ${row.text}${derives}${decisionMark}`);
+        const conclusionMark =
+          decisionMark ||
+          (conclusionSettled
+            ? side === settledSide
+              ? "（已采纳）"
+              : "（未采纳）"
+            : "");
+        lines.push(`- ${row.key} ${row.text}${derives}${conclusionMark}`);
       } else {
         const refs = row.evidence.length ? ` [${row.evidence.join(" ")}]` : "";
         lines.push(`- ${row.key} ${row.text}${refs}${decisionMark}`);

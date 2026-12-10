@@ -71,11 +71,15 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
       const chosenSides = new Set(verdict.choices.map((choice) => choice.option.side));
       if (chosenSides.size === 1) {
         const settled = [...chosenSides][0]!;
-        for (const side of ["P", "R"] as Side[]) {
-          const conclusion = cards[side].find((candidate) => candidate.kind === "C");
-          if (!conclusion) continue;
-          rowStatus[`${side}:${conclusion.kind}:${conclusion.key}`] =
-            side === settled ? "agree" : "overruled";
+        // Only settle conclusions when the adopted side actually stated one;
+        // otherwise the only conclusion would be marked overruled by default.
+        if (cards[settled].some((candidate) => candidate.kind === "C")) {
+          for (const side of ["P", "R"] as Side[]) {
+            const conclusion = cards[side].find((candidate) => candidate.kind === "C");
+            if (!conclusion) continue;
+            rowStatus[`${side}:${conclusion.kind}:${conclusion.key}`] =
+              side === settled ? "agree" : "overruled";
+          }
         }
       }
     }

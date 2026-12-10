@@ -149,4 +149,33 @@ describe("export", () => {
     const md = exportMarkdown(db, roomId);
     expect(md).not.toContain("（由人代填，非该侧 AI 签署）");
   });
+
+  it("settles the conclusion with the adopted side", () => {
+    submitCard(db, roomId, "P", {
+      evidence: [{ ref: "d1", type: "doc", locator: "PRD §3.2", content: "无反馈点击算 bug", level: "L1" }],
+      rows: [
+        { kind: "N", key: "N1", text: "无反馈点击算 bug", evidenceRefs: ["d1"], level: "L1" },
+        { kind: "C", key: "C1", text: "是 bug", derives: ["N1"] },
+      ],
+    });
+    submitCard(db, roomId, "R", {
+      evidence: [{ ref: "d2", type: "doc", locator: "技术方案 §5", content: "无反馈点击不算 bug", level: "L2" }],
+      rows: [
+        { kind: "N", key: "N1", text: "无反馈点击不算 bug", evidenceRefs: ["d2"], level: "L2" },
+        { kind: "C", key: "C1", text: "不是 bug", derives: ["N1"] },
+      ],
+    });
+    const { groups } = buildNormGroups(["N1"], latestCards(db, roomId), latestEvidence(db, roomId));
+    const choice: VerdictChoice = {
+      key: "N1",
+      option: groups[0]!.options.find((option) => option.id === "P:N1")!,
+      reason: null,
+    };
+    saveVerdict(db, roomId, { kind: "norm_gap", groups, choices: [choice], actor: "human:P" });
+    appendEvent(db, roomId, "human_verdict", { choices: [{ key: "N1", option: choice.option.id }] }, "human:P");
+
+    const md = exportMarkdown(db, roomId);
+    expect(md).toContain("C1 是 bug ← N1（已采纳）");
+    expect(md).toContain("C1 不是 bug ← N1（未采纳）");
+  });
 });
