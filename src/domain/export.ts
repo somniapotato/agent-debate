@@ -1,7 +1,137 @@
 import type { Database } from "better-sqlite3";
 import { getRoom } from "../db/rooms.js";
 import { latestCards, latestEvidence } from "../db/cards.js";
-import { listEvents } from "../db/events.js";
+import { listEvents, type EventRecord } from "../db/events.js";
+import { latestVerdict } from "../db/verdicts.js";
+import type { Anchor, Side } from "../domain/types.js";
+
+const STATE_LABELS: Record<string, string> = {
+  lobby: "等待双方接入",
+  turn_p: "轮到 P 侧",
+  turn_r: "轮到 R 侧",
+  agreed: "已达成一致",
+  needs_human: "需要人工",
+  abandoned: "已过期 / 关闭",
+};
+
+const EVENT_LABELS: Record<string, string> = {
+  room_created: "建房间",
+  side_joined: "接入",
+  room_started: "开始",
+  turn_started: "轮次",
+  card_posted: "提交卡片",
+  card_rejected: "卡片被拒",
+  reconciled: "对账",
+  agreed: "达成一致",
+  needs_human: "转人工",
+  round_limit_reached: "轮次上限",
+  anchor_mismatch: "锚点不一致",
+  human_verdict: "人工裁决",
+  human_freeze: "人工冻结",
+  human_end: "人工结束",
+  human_substituted: "人工代答",
+  expired: "过期",
+};
+
+const OUTCOME_LABELS: Record<string, string> = {
+  aligned: "已对齐",
+  fact_gap: "事实缺口",
+  norm_gap: "规范分歧",
+  unreachable: "无法继续",
+  invalid: "卡片无效",
+  bad_derivation: "结论推导不成立",
+  single_sided: "单边行",
+  no_conclusion: "缺少结论行",
+  different_question: "锚点不一致",
+};
+
+function anchorText(anchor: Anchor | undefined): string {
+  if (!anchor) return "（缺失）";
+  const base = `${anchor.repo} · ${anchor.branch} · ${anchor.commit} · ${anchor.env}`;
+  return anchor.client ? `${base} · ${anchor.client}` : base;
+}
+
+function actorLabel(actor: string): string {
+  if (actor === "P") return "P 侧";
+  if (actor === "R") return "R 侧";
+  if (actor === "system") return "系统";
+  if (actor === "human:P") return "人工（P 侧）";
+  if (actor === "human:R") return "人工（R 侧）";
+  return actor;
+}
+
+function outcomeLabel(outcome: unknown): string {
+  if (!outcome || typeof outcome !== "object") return "未知结果";
+  const o = outcome as { kind?: string; keys?: string[]; side?: string };
+  const kind = o.kind ?? "";
+  const base = OUTCOME_LABELS[kind] ?? kind ?? "未知结果";
+  const keys = o.keys?.length ? `（${o.keys.join("、")}）` : "";
+  const side = o.side ? `（${o.side} 侧）` : "";
+  return `${base}${side}${keys}`;
+}
+
+function eventSummary(event: EventRecord): string {
+  const p = (event.payload && typeof event.payload === "object" ? event.payload : {}) as Record<
+    string,
+    unknown
+  >;
+  const side = typeof p.side === "string" ? p.side : "";
+  switch (event.type) {
+    case "room_created":
+      return `创建房间「${String(p.topic ?? "")}」`;
+    case "side_joined":
+      return `${side} 侧已接入`;
+    case "room_started":
+      return `辩论开始：第 ${String(p.round ?? "")} 轮，${String(p.turn ?? "")} 侧先发言`;
+    case "turn_started":
+      return `轮到 ${String(p.turn ?? "")} 侧（第 ${String(p.round ?? "")} 轮）`;
+    case "card_posted": {
+      const rows = Array.isArray(p.rows) ? (p.rows as Array<{ key?: string }>) : [];
+      const keys = rows.map((row) => row.key).filter((key): key is string => Boolean(key));
+      return `${side} 侧提交第 ${String(p.round ?? "")} 轮卡片${keys.length ? `：${keys.join(" ")}` : ""}`;
+    }
+    case "card_rejected": {
+      const errors = Array.isArray(p.errors) ? (p.errors as string[]) : [];
+      return `${side} 侧卡片被拒：${errors.join("；")}`;
+    }
+    case "reconciled":
+      return `对账：${outcomeLabel(p.outcome)}`;
+    case "agreed":
+      return "双方达成一致";
+    case "needs_human":
+      return `转人工：${outcomeLabel(p.outcome)}`;
+    case "round_limit_reached":
+      return `达到轮次上限（第 ${String(p.round ?? "")} 轮）`;
+    case "anchor_mismatch":
+      return `锚点不一致：声明 ${anchorText(p.got as Anchor | undefined)}，房间 ${anchorText(
+        p.expected as Anchor | undefined,
+      )}`;
+    case "human_verdict": {
+      const label = typeof p.label === "string" ? p.label : String(p.option ?? "");
+      const reason = typeof p.reason === "string" && p.reason ? `；理由：${p.reason}` : "";
+      return `人工裁决：${label}${reason}`;
+    }
+    case "human_freeze":
+      return "人工冻结，转人工处理";
+    case "human_end":
+      return "人工结束房间";
+    case "human_substituted":
+      return `人工代答 ${side} 侧`;
+    case "expired":
+      return "房间过期，转只读";
+    default:
+      return event.type;
+  }
+}
+
+function lastSubmittedAt(db: Database, roomId: string, side: Side): number | null {
+  const row = db
+    .prepare(
+      "select submitted_at from cards where room_id = ? and side = ? order by round desc, submitted_at desc limit 1",
+    )
+    .get(roomId, side) as { submitted_at: number } | undefined;
+  return row?.submitted_at ?? null;
+}
 
 export function exportMarkdown(db: Database, roomId: string): string {
   const room = getRoom(db, roomId);
@@ -9,28 +139,56 @@ export function exportMarkdown(db: Database, roomId: string): string {
   const cards = latestCards(db, roomId);
   const evidence = latestEvidence(db, roomId);
   const events = listEvents(db, roomId, 0);
-  const substituted = new Set(
-    events
-      .filter((e) => e.type === "human_substituted")
-      .map((e) => (e.payload as { side: "P" | "R" }).side),
-  );
+  const verdict = latestVerdict(db, roomId);
+
+  // Substitution only sticks when the side has not signed its own card since.
+  const substitutedAt = new Map<Side, number>();
+  for (const e of events) {
+    if (e.type !== "human_substituted") continue;
+    const side = (e.payload as { side?: Side }).side;
+    if (side === "P" || side === "R") substitutedAt.set(side, e.ts);
+  }
+  const substituted = (side: Side): boolean => {
+    const ts = substitutedAt.get(side);
+    if (ts === undefined) return false;
+    const submitted = lastSubmittedAt(db, roomId, side);
+    return submitted === null || submitted < ts;
+  };
 
   const lines: string[] = [
     `# ${room.topic}`,
     "",
     `- 房间：${room.id}`,
-    `- 锚点：${room.anchor.repo} · ${room.anchor.branch} · ${room.anchor.commit} · ${room.anchor.env}${room.anchor.client ? ` · ${room.anchor.client}` : ""}`,
-    `- 状态：${room.state}`,
+    `- 锚点：${anchorText(room.anchor)}`,
+    `- 状态：${STATE_LABELS[room.state] ?? room.state}`,
     `- 轮次：${room.round}/${room.maxRounds}`,
-    "",
-    "## 最终卡片",
     "",
   ];
 
-  for (const side of ["P", "R"] as const) {
-    lines.push(`### ${side}${substituted.has(side) ? "（由人代填，非该侧 AI 签署）" : ""}`, "");
+  if (verdict) {
+    lines.push(
+      "## 人工裁决",
+      "",
+      `- 问题：${verdict.question}`,
+      `- 选择：${verdict.choice?.label ?? "（未记录）"}`,
+      `- 理由：${verdict.reason?.trim() ? verdict.reason : "未填写"}`,
+      `- 操作者：${actorLabel(verdict.decidedBy ?? "")}`,
+      "",
+    );
+  }
+
+  lines.push("## 最终卡片", "");
+
+  for (const side of ["P", "R"] as Side[]) {
+    lines.push(`### ${side}${substituted(side) ? "（由人代填，非该侧 AI 签署）" : ""}`, "");
     for (const row of cards[side]) {
-      lines.push(`- ${row.key} ${row.text}${row.evidence.length ? ` [${row.evidence.join(" ")}]` : ""}`);
+      if (row.kind === "C") {
+        const derives = row.derives.length ? ` ← ${row.derives.join(" ")}` : "";
+        lines.push(`- ${row.key} ${row.text}${derives}`);
+      } else {
+        const refs = row.evidence.length ? ` [${row.evidence.join(" ")}]` : "";
+        lines.push(`- ${row.key} ${row.text}${refs}`);
+      }
     }
     lines.push("");
   }
@@ -42,7 +200,11 @@ export function exportMarkdown(db: Database, roomId: string): string {
 
   lines.push("", "## 时间线", "");
   for (const e of events) {
-    lines.push(`- ${new Date(e.ts).toISOString()} · ${e.type} · ${e.actor}`);
+    lines.push(
+      `- ${new Date(e.ts).toISOString()} · ${actorLabel(e.actor)} · ${
+        EVENT_LABELS[e.type] ?? e.type
+      }：${eventSummary(e)}`,
+    );
   }
 
   return lines.join("\n") + "\n";

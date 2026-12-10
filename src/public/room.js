@@ -415,6 +415,39 @@
     return note;
   }
 
+  async function fetchVerdict() {
+    try {
+      const response = await fetch(`/room/${encodeURIComponent(roomId)}/verdict`, {
+        cache: "no-store",
+      });
+      if (response.ok) return await response.json();
+    } catch {
+      // Fall through to the no-options message.
+    }
+    return { kind: "none" };
+  }
+
+  function decisionBlock(data) {
+    const wrap = document.createElement("div");
+    wrap.className = "decision";
+    const choice = document.createElement("p");
+    choice.className = "choice";
+    choice.textContent = data.choice || "已记录人工裁决";
+    wrap.appendChild(choice);
+    if (data.question) {
+      const question = document.createElement("p");
+      question.className = "muted";
+      question.textContent = data.question;
+      wrap.appendChild(question);
+    }
+    if (data.reason) {
+      const reason = document.createElement("p");
+      reason.textContent = `理由：${data.reason}`;
+      wrap.appendChild(reason);
+    }
+    return wrap;
+  }
+
   async function showVerdict(kind) {
     if (!modal || !verdictBody) return;
     verdictBody.replaceChildren();
@@ -427,6 +460,8 @@
 
     if (kind === "agreed") {
       heading.textContent = "■ 已锁定 · 一致";
+      const data = await fetchVerdict();
+      if (data.kind === "decided") verdictBody.appendChild(decisionBlock(data));
       verdictBody.appendChild(actions(exportLink(), closeButton()));
       openModal();
       return;
@@ -444,14 +479,14 @@
     const note = anchorNote(anchorEvent);
     if (note) verdictBody.appendChild(note);
 
-    let data = { kind: "none" };
-    try {
-      const response = await fetch(`/room/${encodeURIComponent(roomId)}/verdict`, {
-        cache: "no-store",
-      });
-      if (response.ok) data = await response.json();
-    } catch {
-      // Fall through to the no-options message.
+    const data = await fetchVerdict();
+
+    if (data.kind === "decided") {
+      heading.textContent = "■ 已锁定 · 一致";
+      verdictBody.appendChild(decisionBlock(data));
+      verdictBody.appendChild(actions(exportLink(), closeButton()));
+      openModal();
+      return;
     }
 
     if (
@@ -483,7 +518,7 @@
       const radio = document.createElement("input");
       radio.type = "radio";
       radio.name = "verdict";
-      radio.value = option.key;
+      radio.value = option.id;
       const text = document.createElement("span");
       text.textContent = option.label;
       label.append(radio, text);
@@ -494,7 +529,7 @@
     const reason = document.createElement("textarea");
     reason.rows = 2;
     reason.setAttribute("aria-label", "裁决理由");
-    reason.placeholder = "选择非最高等级依据时必须填写理由";
+    reason.placeholder = "选择非最高等级主张时必须填写理由";
     form.appendChild(reason);
 
     const error = document.createElement("p");
@@ -507,8 +542,8 @@
     submit.textContent = "提交裁决";
     form.appendChild(submit);
 
-    const needsReason = (key) =>
-      Boolean(options.find((option) => option.key === key)?.needsReason);
+    const needsReason = (id) =>
+      Boolean(options.find((option) => option.id === id)?.needsReason);
 
     function sync() {
       const checked = form.querySelector('input[name="verdict"]:checked');

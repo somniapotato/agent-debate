@@ -3,7 +3,8 @@ import type { Database } from "better-sqlite3";
 import type { Config } from "../config.js";
 import { getRoom, resolveToken } from "../db/rooms.js";
 import { appendEvent, latestOutcome } from "../db/events.js";
-import { latestEvidence } from "../db/cards.js";
+import { latestCards, latestEvidence } from "../db/cards.js";
+import { latestVerdict, saveVerdict } from "../db/verdicts.js";
 import { exportMarkdown } from "../domain/export.js";
 import { buildNormOptions } from "../domain/verdict.js";
 import type { Actor } from "../db/events.js";
@@ -43,17 +44,38 @@ export function humanRoutes(deps: { db: Database; config: Config }) {
       const outcome = latestOutcome(deps.db, roomId);
       if (!outcome || outcome.kind !== "norm_gap" || !outcome.keys)
         return c.json({ error: "当前不是规范分歧，无法用选项裁决" }, 400);
-      const options = buildNormOptions(outcome.keys, latestEvidence(deps.db, roomId)).options;
-      const chosen = options.find((o) => o.key === body.option);
+      const { question, options } = buildNormOptions(
+        outcome.keys,
+        latestCards(deps.db, roomId),
+        latestEvidence(deps.db, roomId),
+      );
+      const chosen = options.find((o) => o.id === body.option);
       if (!chosen) return c.json({ error: "选项不存在" }, 400);
-      if (chosen.needsReason && !body.reason?.trim())
-        return c.json({ error: "选择非最高等级依据时必须填写理由" }, 400);
+      const reason = body.reason?.trim() || null;
+      if (chosen.needsReason && !reason)
+        return c.json({ error: "选择非最高等级主张时必须填写理由" }, 400);
+
       const updated = deps.db
         .prepare("update rooms set state = 'agreed', current_turn = null where id = ? and state = 'needs_human'")
         .run(roomId);
       if (updated.changes !== 1) return c.json({ error: "房间当前状态不允许裁决" }, 409);
-      appendEvent(deps.db, roomId, "human_verdict", body, actor);
-      return c.json({ ok: true });
+
+      saveVerdict(deps.db, roomId, {
+        kind: "norm_gap",
+        question,
+        options,
+        choice: chosen,
+        reason,
+        actor,
+      });
+      appendEvent(
+        deps.db,
+        roomId,
+        "human_verdict",
+        { option: chosen.id, label: chosen.label, reason },
+        actor,
+      );
+      return c.json({ ok: true, choice: chosen.label });
     }
 
     if (body.kind === "freeze" || body.kind === "end") {
@@ -74,6 +96,9 @@ export function humanRoutes(deps: { db: Database; config: Config }) {
         return c.json({ error: "房间已结束，不能再操作" }, 409);
       if (body.side !== "P" && body.side !== "R")
         return c.json({ error: "side 必须是 P 或 R" }, 400);
+      const actingSide = actor.slice("human:".length);
+      if (body.side !== actingSide)
+        return c.json({ error: "只能代答自己这一侧" }, 403);
       appendEvent(deps.db, roomId, "human_substituted", { side: body.side }, actor);
       return c.json({ ok: true });
     }
@@ -83,11 +108,24 @@ export function humanRoutes(deps: { db: Database; config: Config }) {
 
   app.get("/room/:id/verdict", (c) => {
     const roomId = c.req.param("id");
+    const decided = latestVerdict(deps.db, roomId);
+    if (decided) {
+      return c.json({
+        kind: "decided",
+        question: decided.question,
+        choice: decided.choice?.label ?? null,
+        reason: decided.reason,
+      });
+    }
     const outcome = latestOutcome(deps.db, roomId);
     if (!outcome || outcome.kind !== "norm_gap" || !outcome.keys) return c.json({ kind: "none" });
     return c.json({
       kind: "norm_gap",
-      ...buildNormOptions(outcome.keys, latestEvidence(deps.db, roomId)),
+      ...buildNormOptions(
+        outcome.keys,
+        latestCards(deps.db, roomId),
+        latestEvidence(deps.db, roomId),
+      ),
     });
   });
 

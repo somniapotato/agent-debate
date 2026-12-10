@@ -5,6 +5,7 @@ import type { Config } from "../config.js";
 import { createRoom, getRoom } from "../db/rooms.js";
 import { listEvents } from "../db/events.js";
 import { latestCards, latestEvidence } from "../db/cards.js";
+import { latestVerdict } from "../db/verdicts.js";
 import { CreatePage } from "../views/create.js";
 import { RoomPage } from "../views/room.js";
 import { Board } from "../views/board.js";
@@ -43,11 +44,19 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
   function boardData(roomId: string) {
     const room = getRoom(deps.db, roomId)!;
     const events = listEvents(deps.db, roomId, 0);
+    const cards = latestCards(deps.db, roomId);
     const status: Record<string, string> = {};
     for (const e of events) {
       if (e.type === "reconciled") {
         const payload = e.payload as { rows?: Array<{ kind: string; key: string; status: string }> };
         for (const r of payload.rows ?? []) status[`${r.kind}:${r.key}`] = r.status;
+      }
+    }
+    // A human decision settles the whole room: the conflicting rows are no
+    // longer open questions, so the board must stop painting them as conflicts.
+    if (room.state === "agreed" && latestVerdict(deps.db, roomId)) {
+      for (const side of ["P", "R"] as Side[]) {
+        for (const row of cards[side]) status[`${row.kind}:${row.key}`] = "agree";
       }
     }
     const presence = { P: false, R: false } as Record<Side, boolean>;
@@ -57,7 +66,7 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
     const latestSeq = events.reduce((max, e) => Math.max(max, e.seq), 0);
     return {
       room,
-      cards: latestCards(deps.db, roomId),
+      cards,
       evidence: latestEvidence(deps.db, roomId),
       status,
       presence,
