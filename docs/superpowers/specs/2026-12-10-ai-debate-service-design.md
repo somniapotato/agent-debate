@@ -182,7 +182,8 @@ evidence = { ref: string, type: "code" | "repro" | "log" | "test" | "doc" | "scr
 
 5  结论行校验
    双方都提交过卡片后才校验；只有一方提交时跳过，避免首轮误判
-   所有 derives 必须指向状态为 agree 的行，缺行、指向单边行或指向 C 行都算失败
+   derives 指向的行必须存在且不是 C 行；指向单边行算失败
+   指向 conflict 或 unreachable 的行不算推导错误，交给聚合层出 fact_gap / norm_gap / unreachable
    两侧从同一组 derives 推出不同文本的结论 → bad_derivation
    动作：要求该方重写 C，不计轮次
 

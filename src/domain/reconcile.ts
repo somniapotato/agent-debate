@@ -111,16 +111,27 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
   const bothSubmitted = cards.P.length > 0 && cards.R.length > 0;
   const bad: Array<{ side: Side; key: string }> = [];
   if (bothSubmitted) {
+    // A derivation is only broken when a target is absent, is still single-sided
+    // after both cards landed, or points at another conclusion row. A conflicted
+    // or unreachable target is a real disagreement; leave it to the aggregation
+    // below so fact_gap / norm_gap / unreachable can surface.
+    const brokenDerivation = (row: StoredRow): boolean =>
+      row.derives.length === 0 ||
+      row.derives.some((key) => {
+        const v = verdicts.find((x) => x.key === key);
+        return !v || v.kind === "C" || v.status === "single_sided";
+      });
+
+    // The contradictory-conclusion scans only make sense once every derive input
+    // is settled. If a shared input is conflicted or unreachable, that input is
+    // the real finding and the aggregation handles it.
+    const settled = (row: StoredRow): boolean =>
+      !brokenDerivation(row) &&
+      row.derives.every((key) => verdicts.find((x) => x.key === key)?.status === "agree");
+
     for (const side of ["P", "R"] as Side[]) {
       for (const row of cards[side]) {
-        if (row.kind !== "C") continue;
-        const badTarget =
-          row.derives.length === 0 ||
-          row.derives.some((key) => {
-            const v = verdicts.find((x) => x.key === key);
-            return !v || v.status !== "agree";
-          });
-        if (badTarget) bad.push({ side, key: row.key });
+        if (row.kind === "C" && brokenDerivation(row)) bad.push({ side, key: row.key });
       }
     }
 
@@ -128,15 +139,17 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     const rConclusions = cards.R.filter((row) => row.kind === "C");
     for (const p of pConclusions) {
       for (const r of rConclusions) {
+        if (!settled(p) || !settled(r)) continue;
         if (sameSet(p.derives, r.derives) && p.text !== r.text) {
           bad.push({ side: "P", key: p.key }, { side: "R", key: r.key });
         }
       }
     }
 
-    for (const v of verdicts) {
-      if (v.kind !== "C" || v.status !== "conflict") continue;
-      bad.push({ side: "P", key: v.key }, { side: "R", key: v.key });
+    for (const p of pConclusions) {
+      const r = rConclusions.find((row) => row.key === p.key);
+      if (!r || p.text === r.text || !settled(p) || !settled(r)) continue;
+      bad.push({ side: "P", key: p.key }, { side: "R", key: r.key });
     }
   }
   if (bad.length) {

@@ -122,6 +122,84 @@ describe("reconcile", () => {
     expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1", "C2"] });
   });
 
+  it("lets a conflicting norm row surface as norm_gap when both conclusions derive from it", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [
+          row({}),
+          row({ key: "F2", evidence: ["E2"] }),
+          row({ kind: "N", key: "N1" }),
+          row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1", "F2", "N1"] }),
+        ],
+        R: [
+          row({ side: "R" }),
+          row({ side: "R", key: "F2", evidence: ["E2"] }),
+          row({ side: "R", kind: "N", key: "N1", text: "y" }),
+          row({ side: "R", kind: "C", key: "C1", text: "不是 bug", evidence: [], derives: ["F1", "F2", "N1"] }),
+        ],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "norm_gap", keys: ["N1"] });
+  });
+
+  it("lets a conflicting fact row surface as fact_gap when both conclusions derive from it", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [
+          row({}),
+          row({ kind: "N", key: "N1" }),
+          row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1", "N1"] }),
+        ],
+        R: [
+          row({ side: "R", text: "y" }),
+          row({ side: "R", kind: "N", key: "N1" }),
+          row({ side: "R", kind: "C", key: "C1", text: "不是 bug", evidence: [], derives: ["F1", "N1"] }),
+        ],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "fact_gap", keys: ["F1"] });
+  });
+
+  it("keeps bad_derivation when a conclusion derives from a single-sided row", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [
+          row({}),
+          row({ kind: "N", key: "N1" }),
+          row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1", "N1"] }),
+        ],
+        R: [row({ side: "R" })],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+  });
+
+  it("keeps bad_derivation for same-key C rows with different text and different agrees-only derives", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [
+          row({}),
+          row({ key: "F2", evidence: ["E2"] }),
+          row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] }),
+        ],
+        R: [
+          row({ side: "R" }),
+          row({ side: "R", key: "F2", evidence: ["E2"] }),
+          row({ side: "R", kind: "C", key: "C1", text: "不是 bug", evidence: [], derives: ["F1", "F2"] }),
+        ],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+  });
+
   it("returns single_sided for a key only one side submitted", () => {
     const r = reconcile({
       anchorMismatch: false,
