@@ -55,4 +55,33 @@ describe("rooms", () => {
     expect(advanceTurn(db, room.id, "R")).toBe(true);
     expect(getRoom(db, room.id)?.state).toBe("needs_human");
   });
+
+  it("appends exactly one side_joined per side across repeated joins", () => {
+    const { room, tokens } = createRoom(db, { topic: "t", anchor, maxRounds: 4, ttlMs: 1000 });
+    joinRoom(db, room.id, tokens.P);
+    joinRoom(db, room.id, tokens.P);
+    const pJoins = listEvents(db, room.id, 0).filter(
+      (e) => e.type === "side_joined" && (e.payload as { side: string }).side === "P",
+    );
+    expect(pJoins).toHaveLength(1);
+  });
+
+  it("appends exactly one room_started when both sides join twice", () => {
+    const { room, tokens } = createRoom(db, { topic: "t", anchor, maxRounds: 4, ttlMs: 1000 });
+    joinRoom(db, room.id, tokens.P);
+    joinRoom(db, room.id, tokens.R);
+    joinRoom(db, room.id, tokens.P);
+    joinRoom(db, room.id, tokens.R);
+    const started = listEvents(db, room.id, 0).filter((e) => e.type === "room_started");
+    expect(started).toHaveLength(1);
+  });
+
+  it("assigns strictly increasing event seq starting at 1", () => {
+    const { room, tokens } = createRoom(db, { topic: "t", anchor, maxRounds: 4, ttlMs: 1000 });
+    joinRoom(db, room.id, tokens.P);
+    joinRoom(db, room.id, tokens.R);
+    advanceTurn(db, room.id, "P");
+    const events = listEvents(db, room.id, 0);
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+  });
 });

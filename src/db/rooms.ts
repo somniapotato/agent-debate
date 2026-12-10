@@ -70,31 +70,40 @@ export function joinRoom(db: Database, roomId: string, token: string): { room: R
   const side = resolveToken(db, roomId, token);
   if (!side) return null;
   const now = Date.now();
-  const prev = db
-    .prepare("select joined_at from sides where room_id = ? and side = ?")
-    .get(roomId, side) as { joined_at: number | null } | undefined;
-  const firstJoin = prev?.joined_at == null;
 
-  db.prepare(
-    "update sides set joined_at = coalesce(joined_at, ?), last_seen_at = ? where room_id = ? and side = ?",
-  ).run(now, now, roomId, side);
+  const tx = db.transaction(() => {
+    const prev = db
+      .prepare("select joined_at from sides where room_id = ? and side = ?")
+      .get(roomId, side) as { joined_at: number | null } | undefined;
+    const firstJoin = prev?.joined_at == null;
 
-  const before = getRoom(db, roomId);
-  if (!before) return null;
+    db.prepare(
+      "update sides set joined_at = coalesce(joined_at, ?), last_seen_at = ? where room_id = ? and side = ?",
+    ).run(now, now, roomId, side);
 
-  if (before.state === "lobby") {
-    const joined = db
-      .prepare("select count(*) as n from sides where room_id = ? and joined_at is not null")
-      .get(roomId) as { n: number };
-    if (joined.n === 2) {
-      db.prepare(
-        "update rooms set state = 'turn_p', current_turn = 'P', round = 1 where id = ? and state = 'lobby'",
-      ).run(roomId);
-      appendEvent(db, roomId, "room_started", { round: 1, turn: "P" }, "system", now);
+    if (firstJoin) appendEvent(db, roomId, "side_joined", { side }, side, now);
+
+    const before = getRoom(db, roomId);
+    if (!before) return null;
+
+    if (before.state === "lobby") {
+      const joined = db
+        .prepare("select count(*) as n from sides where room_id = ? and joined_at is not null")
+        .get(roomId) as { n: number };
+      if (joined.n === 2) {
+        const started = db
+          .prepare(
+            "update rooms set state = 'turn_p', current_turn = 'P', round = 1 where id = ? and state = 'lobby'",
+          )
+          .run(roomId);
+        if (started.changes === 1) {
+          appendEvent(db, roomId, "room_started", { round: 1, turn: "P" }, "system", now);
+        }
+      }
     }
-  }
+  });
+  tx();
 
-  if (firstJoin) appendEvent(db, roomId, "side_joined", { side }, side, now);
   return { room: getRoom(db, roomId)!, side };
 }
 
@@ -116,7 +125,7 @@ export function advanceTurn(db: Database, roomId: string, side: Side, now = Date
   if (room.round >= room.maxRounds) {
     const r = db
       .prepare(
-        "update rooms set state = 'needs_human', current_turn = null where id = ? and current_turn = 'R'",
+        "update rooms set state = 'needs_human', current_turn = null where id = ? and current_turn = 'R' and state = 'turn_r'",
       )
       .run(roomId);
     if (r.changes !== 1) return false;
