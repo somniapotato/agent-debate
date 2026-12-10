@@ -12,7 +12,7 @@ export function Layout(props: { title: string; children: Child }) {
       <body>
         <header class="topbar">
           <span class="brand">debate</span>
-          <span class="online"><i class="dot" /> 服务在线</span>
+          <span class="online"><i class="dot" id="service-dot" /> <span id="service-label">连接中</span></span>
         </header>
         {props.children}
         <script src="/public/room.js" defer />

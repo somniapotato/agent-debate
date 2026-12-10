@@ -105,9 +105,11 @@ input, textarea { caret-color: var(--ink); }
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--ok);
+  background: var(--muted);
 }
 
+.dot.ok { background: var(--ok); }
+.dot.degraded { background: var(--warn); }
 .dot.live { background: var(--live); }
 
 .room[data-state="lobby"] .turn .dot,
@@ -206,6 +208,15 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   font: 12px var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.demo {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--ink-dim);
+  font: 11px var(--mono);
   white-space: nowrap;
 }
 

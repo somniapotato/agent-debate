@@ -114,6 +114,7 @@ export function RoomPage(props: {
   latestSeq: number;
   events: EventRecord[];
   verdict: { kind: string; question: string; options: unknown } | null;
+  demo?: boolean;
 }) {
   const { room } = props;
   const turn = room.currentTurn
@@ -134,6 +135,7 @@ export function RoomPage(props: {
         <header class="roomhead">
           <span class="roomid">{room.id}</span>
           <h1>{room.topic}</h1>
+          {props.demo ? <span class="demo">示例数据</span> : null}
           <span class="turn"><i class={`dot${terminal ? "" : " live"}`} /> {turn}</span>
           <span class="round">第 {room.round}/{room.maxRounds} 轮</span>
           <span class="elapsed" data-created={String(room.createdAt)}>

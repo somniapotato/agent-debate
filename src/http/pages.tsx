@@ -104,7 +104,7 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
     const room = getRoom(deps.db, c.req.param("id"));
     if (!room) return c.notFound();
     const data = boardData(room.id);
-    return c.html(<RoomPage {...data} verdict={null} />);
+    return c.html(<RoomPage {...data} verdict={null} demo={c.req.query("demo") === "1"} />);
   });
 
   app.get("/room/:id/board", (c) => {

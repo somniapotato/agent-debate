@@ -559,6 +559,14 @@
   const source = new EventSource(
     `/room/${encodeURIComponent(roomId)}/events?after=${cursor}`,
   );
+  const serviceDot = document.getElementById("service-dot");
+  const serviceLabel = document.getElementById("service-label");
+  const setService = (cls, text) => {
+    if (serviceDot) serviceDot.className = `dot ${cls}`;
+    if (serviceLabel) serviceLabel.textContent = text;
+  };
+  source.onopen = () => setService("ok", "服务在线");
+  source.onerror = () => setService("degraded", "连接中断");
 
   function onEvent(message) {
     let event;
