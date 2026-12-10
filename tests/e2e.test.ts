@@ -48,6 +48,7 @@ describe("end to end", () => {
           { kind: "F", key: "F1", text: "点击后无提示", evidenceRefs: ["e1"] },
           { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
         ],
+        anchor: { repo: "r", branch: "b", commit: "c", env: "e" },
       };
       await p.callTool({ name: "debate_post", arguments: card });
       const last = await r.callTool({ name: "debate_post", arguments: card });

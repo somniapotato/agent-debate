@@ -44,6 +44,7 @@ try {
       { kind: "F", key: "F1", text: "点击提交后无任何提示", evidenceRefs: ["e1"] },
       { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
     ],
+    anchor: { repo: "web-x", branch: "feat/login", commit: "3f2a1c", env: "staging" },
   };
 
   const pRes = await p.callTool({ name: "debate_post", arguments: card });

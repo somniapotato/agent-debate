@@ -1,7 +1,7 @@
 import type { Database } from "better-sqlite3";
 import type { Anchor, EvidenceInput, RowInput, Side } from "./types.js";
 import { getRoom, advanceTurn } from "../db/rooms.js";
-import { latestCards, latestEvidence, opponentNewEvidenceCodes, recordResult, saveCard } from "../db/cards.js";
+import { findReplay, latestCards, latestEvidence, opponentNewEvidenceCodes, recordResult, saveCard } from "../db/cards.js";
 import { appendEvent } from "../db/events.js";
 import { reconcile, type Outcome } from "./reconcile.js";
 import { validateCard } from "./validate.js";
@@ -55,6 +55,22 @@ export function submitCard(
 ): SubmitOutcome {
   const room = getRoom(db, roomId);
   if (!room) return { ok: false, outcome: { kind: "wrong_turn" }, text: "房间不存在", evidenceMap: {} };
+
+  const preview = validateCard(side, input);
+
+  // 幂等重放必须在发话权检查之前：MCP 响应丢失后的重试常常发生在轮次已经换手之后。
+  if (preview.ok) {
+    const replay = findReplay(db, roomId, side, room.round, preview.value);
+    if (replay?.result.detail) {
+      return {
+        ok: true,
+        outcome: replay.result.detail as Outcome,
+        text: "",
+        evidenceMap: replay.evidenceMap,
+      };
+    }
+  }
+
   if (room.currentTurn !== side || TERMINAL.has(room.state))
     return { ok: false, outcome: { kind: "wrong_turn" }, text: "现在不是你说话，请调用 debate_wait", evidenceMap: {} };
 
@@ -76,7 +92,7 @@ export function submitCard(
     };
   }
 
-  const validated = validateCard(side, input);
+  const validated = preview;
   if (!validated.ok) {
     appendEvent(db, roomId, "card_rejected", { side, errors: validated.errors }, side, now);
     return {
@@ -117,6 +133,16 @@ export function submitCard(
   }
 
   if (result.outcome.kind === "bad_derivation") {
+    // 交出去的那一方修不了对方的 C 行，继续卡在这里只会让双方都动不了。
+    if (result.outcome.side !== side) {
+      advanceTurn(db, roomId, side, now);
+      return {
+        ok: true,
+        outcome: result.outcome,
+        text: "对方的结论行需要修正，已把发话权交回对方。",
+        evidenceMap,
+      };
+    }
     return {
       ok: true,
       outcome: result.outcome,
@@ -173,5 +199,29 @@ export function concede(
       evidenceMap: {},
     };
   }
+
+  // 只报编号不够：卡片里必须带上同样的事实记录，否则对方无法核对你在接受什么。
+  const recorded = latestEvidence(db, roomId);
+  const submitted = input.evidence ?? [];
+  const missing = citedIds.filter((id) => {
+    const record = recorded.get(id);
+    if (!record) return true;
+    return !submitted.some(
+      (e) =>
+        e.type === record.type &&
+        e.locator === record.locator &&
+        e.content === record.content &&
+        (e.level ?? undefined) === (record.level ?? undefined),
+    );
+  });
+  if (missing.length) {
+    return {
+      ok: false,
+      outcome: { kind: "wrong_turn" },
+      text: `concede 引用的编号必须出现在你提交的卡片依据中：${missing.join("、")}`,
+      evidenceMap: {},
+    };
+  }
+
   return submitCard(db, roomId, side, input, now);
 }

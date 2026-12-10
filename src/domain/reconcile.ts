@@ -9,6 +9,7 @@ export type RowStatus =
 
 export type Outcome =
   | { kind: "aligned" }
+  | { kind: "no_conclusion" }
   | { kind: "different_question" }
   | { kind: "fact_gap"; keys: string[] }
   | { kind: "norm_gap"; keys: string[] }
@@ -188,6 +189,11 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
   const singles = verdicts.filter((v) => v.status === "single_sided");
   if (singles.length)
     return { outcome: { kind: "single_sided", keys: singles.map((v) => v.key) }, rows: verdicts };
+
+  // 事实与规范都对上，却没有一方给出结论行：缺的是一次判断，不是证据。
+  const hasConclusion =
+    cards.P.some((row) => row.kind === "C") || cards.R.some((row) => row.kind === "C");
+  if (!hasConclusion) return { outcome: { kind: "no_conclusion" }, rows: verdicts };
 
   return { outcome: { kind: "aligned" }, rows: verdicts };
 }

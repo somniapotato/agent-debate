@@ -1,5 +1,6 @@
 import type { Database } from "better-sqlite3";
 import type { Side } from "../domain/types.js";
+import type { Outcome, RowVerdict } from "../domain/reconcile.js";
 
 export type Actor = Side | "system" | "human:P" | "human:R";
 
@@ -44,6 +45,24 @@ export function latestOutcome(db: Database, roomId: string): LatestOutcome | nul
     .get(roomId) as { payload_json: string } | undefined;
   if (!row) return null;
   return (JSON.parse(row.payload_json).outcome as LatestOutcome) ?? null;
+}
+
+export function latestReconciled(
+  db: Database,
+  roomId: string,
+): { outcome: Outcome; rows: RowVerdict[] } | null {
+  const row = db
+    .prepare(
+      "select payload_json from events where room_id = ? and type = 'reconciled' order by seq desc limit 1",
+    )
+    .get(roomId) as { payload_json: string } | undefined;
+  if (!row) return null;
+  const payload = JSON.parse(row.payload_json) as {
+    outcome?: Outcome;
+    rows?: RowVerdict[];
+  };
+  if (!payload.outcome) return null;
+  return { outcome: payload.outcome, rows: payload.rows ?? [] };
 }
 
 export function listEvents(db: Database, roomId: string, after: number): EventRecord[] {

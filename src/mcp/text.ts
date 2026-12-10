@@ -2,25 +2,28 @@ import type { Database } from "better-sqlite3";
 import type { Side } from "../domain/types.js";
 import type { Outcome } from "../domain/reconcile.js";
 import { getRoom } from "../db/rooms.js";
-import { latestCards, latestEvidence } from "../db/cards.js";
-
-const LEVEL_NAMES: Record<string, string> = {
-  L1: "PRD", L2: "技术方案", L3: "团队约定", L4: "行业惯例", L5: "个人判断",
-};
+import { latestCards, latestEvidence, opponentNewEvidenceCodes } from "../db/cards.js";
+import { latestReconciled } from "../db/events.js";
 
 export function renderBrief(db: Database, roomId: string, side: Side): string {
   const room = getRoom(db, roomId);
   if (!room) return "房间不存在";
-  return [
+  const lines = [
     `议题：${room.topic}`,
     `锚点：${room.anchor.repo} · ${room.anchor.branch} · commit ${room.anchor.commit} · ${room.anchor.env}${room.anchor.client ? ` · ${room.anchor.client}` : ""}`,
     `你是：${side === "P" ? "P 发起方" : "R 应对方"}`,
     `轮次上限：${room.maxRounds}`,
+  ];
+  if (side === "P" && room.hint) {
+    lines.push(`发起方方向提示（不参与对账）：${room.hint}`);
+  }
+  lines.push(
     "",
     "行格式：F 事实（依据 code/repro/log/test/screen）、N 规范（依据 doc，等级 L1-L5）、C 结论（用 derives 指向 F/N）。",
     "拿不到的材料标 no-access，不要用默认标准替代。",
     "流程：debate_wait → 读对方 → debate_post；只有对方新增依据时才能用 debate_concede。",
-  ].join("\n");
+  );
+  return lines.join("\n");
 }
 
 export function renderOutcome(
@@ -38,6 +41,8 @@ export function renderOutcome(
   switch (outcome.kind) {
     case "aligned":
       return ["已达成一致。", `依据编号：${mapText || "无"}`, "房间已关闭，无需再提交。"].join("\n");
+    case "no_conclusion":
+      return "事实与规范已对齐，但双方都没有结论行。请补一条 C 行（derives 指向已对齐的行）。";
     case "fact_gap":
       return [
         `事实分歧：${outcome.keys.join("、")}`,
@@ -73,11 +78,20 @@ export function renderOutcome(
   }
 }
 
+const ROW_STATUS_NAMES: Record<string, string> = {
+  agree: "agree",
+  conflict: "conflict",
+  single_sided: "single",
+  unreachable: "unreachable",
+  invalid: "invalid",
+};
+
 export function renderStatusText(db: Database, roomId: string, side: Side): string {
   const room = getRoom(db, roomId);
   if (!room) return "房间不存在";
   const cards = latestCards(db, roomId);
   const evidence = latestEvidence(db, roomId);
+  const opponentNew = new Set(opponentNewEvidenceCodes(db, roomId, side));
   const lines = [
     `状态：${room.state}${room.currentTurn ? `，轮到 ${room.currentTurn}` : ""}，第 ${room.round}/${room.maxRounds} 轮`,
   ];
@@ -85,12 +99,29 @@ export function renderStatusText(db: Database, roomId: string, side: Side): stri
     if (!cards[s].length) continue;
     lines.push(`${s} 的卡片：`);
     for (const row of cards[s]) {
-      const codes = row.evidence.map((c) => {
-        const record = evidence.get(c);
-        const level = row.kind === "N" ? row.level ?? record?.level : record?.level;
-        return `${c}(${level ? LEVEL_NAMES[level] : record?.type ?? "?"})`;
-      });
-      lines.push(`  ${row.key} ${row.text}${codes.length ? ` [${codes.join(" ")}]` : ""}`);
+      if (row.kind === "C") {
+        lines.push(`  ${row.key} ← ${row.derives.join(" ")}`);
+        continue;
+      }
+      lines.push(`  ${row.key} ${row.text}`);
+      for (const code of row.evidence) {
+        const record = evidence.get(code);
+        if (!record) continue;
+        const level = row.kind === "N" ? row.level ?? record.level : undefined;
+        const levelPart = level ? ` · ${level}` : "";
+        const marker = opponentNew.has(code) ? "（对方本轮新增）" : "";
+        lines.push(
+          `    ${code} · ${record.type} · ${record.locator}${levelPart} — ${record.content}${marker}`,
+        );
+      }
+    }
+  }
+
+  const reconciled = latestReconciled(db, roomId);
+  if (reconciled) {
+    lines.push(`对账：${reconciled.outcome.kind}`);
+    for (const row of reconciled.rows) {
+      lines.push(`  ${row.key} [${ROW_STATUS_NAMES[row.status] ?? row.status}]`);
     }
   }
   return lines.join("\n");

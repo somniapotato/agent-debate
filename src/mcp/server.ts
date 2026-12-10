@@ -43,6 +43,16 @@ const anchorSchema = z.object({
 // 这些结果要求 agent 采取行动，应标记为工具错误。
 const ACTIONABLE_OUTCOMES = new Set(["invalid", "bad_derivation", "different_question"]);
 
+const MISSING_ANCHOR_TEXT =
+  "必须声明版本锚点（仓库、分支、commit、环境），否则无法确认双方在讨论同一个版本。";
+
+function hasAnchor(anchor: z.infer<typeof anchorSchema> | undefined): boolean {
+  if (!anchor) return false;
+  return [anchor.repo, anchor.branch, anchor.commit, anchor.env].every(
+    (value) => typeof value === "string" && value.trim() !== "",
+  );
+}
+
 export function buildMcpServer(ctx: ToolContext): McpServer {
   const server = new McpServer({ name: "debate", version: "0.1.0" });
 
@@ -87,6 +97,8 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
       },
     },
     async ({ rows, evidence, anchor }) => {
+      if (!hasAnchor(anchor))
+        return { content: [{ type: "text", text: MISSING_ANCHOR_TEXT }], isError: true };
       const r = submitCard(ctx.db, ctx.roomId, ctx.side, { rows, evidence, anchor });
       if (!r.ok) return { content: [{ type: "text", text: r.text }], isError: true };
       return {
@@ -114,6 +126,8 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
       },
     },
     async ({ cited_ids, rows, evidence, anchor }) => {
+      if (!hasAnchor(anchor))
+        return { content: [{ type: "text", text: MISSING_ANCHOR_TEXT }], isError: true };
       const r = concede(ctx.db, ctx.roomId, ctx.side, cited_ids, { rows, evidence, anchor });
       if (!r.ok) return { content: [{ type: "text", text: r.text }], isError: true };
       return {

@@ -96,6 +96,27 @@ export function saveCard(
   return { evidenceMap, result };
 }
 
+export function findReplay(
+  db: Database,
+  roomId: string,
+  side: Side,
+  round: number,
+  card: { rows: StoredRow[]; evidence: EvidenceInput[] },
+): { evidenceMap: Record<string, string>; result: SubmitResult } | null {
+  const hash = payloadHash(card.rows, card.evidence);
+  const prior = db
+    .prepare(
+      "select payload_hash, result_json from cards where room_id = ? and side = ? and round = ?",
+    )
+    .get(roomId, side, round) as { payload_hash: string; result_json: string | null } | undefined;
+  if (!prior || prior.payload_hash !== hash || !prior.result_json) return null;
+  const parsed = JSON.parse(prior.result_json) as {
+    evidenceMap: Record<string, string>;
+    result: SubmitResult;
+  };
+  return { evidenceMap: parsed.evidenceMap, result: parsed.result };
+}
+
 export function recordResult(
   db: Database,
   roomId: string,

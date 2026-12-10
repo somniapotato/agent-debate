@@ -14,12 +14,25 @@ const evidence = new Map([["E1", ev("E1")], ["E2", ev("E2")]]);
 
 describe("reconcile", () => {
   it("returns aligned when both sides agree", () => {
+    const conclusion = row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] });
     const r = reconcile({
       anchorMismatch: false,
       evidence,
-      cards: { P: [row({})], R: [row({ side: "R" })] },
+      cards: { P: [row({}), conclusion], R: [row({ side: "R" }), { ...conclusion, side: "R" }] },
     });
     expect(r.outcome.kind).toBe("aligned");
+  });
+
+  it("returns no_conclusion when facts and norms agree but neither side draws a conclusion", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({}), row({ kind: "N", key: "N1" })],
+        R: [row({ side: "R" }), row({ side: "R", kind: "N", key: "N1" })],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "no_conclusion" });
   });
 
   it("returns different_question when anchors differ", () => {
@@ -290,10 +303,14 @@ describe("reconcile", () => {
   });
 
   it("compares evidence codes as a set", () => {
+    const conclusion = row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] });
     const r = reconcile({
       anchorMismatch: false,
       evidence,
-      cards: { P: [row({ evidence: ["E1", "E1"] })], R: [row({ side: "R" })] },
+      cards: {
+        P: [row({ evidence: ["E1", "E1"] }), conclusion],
+        R: [row({ side: "R" }), { ...conclusion, side: "R" }],
+      },
     });
     expect(r.outcome).toEqual({ kind: "aligned" });
   });

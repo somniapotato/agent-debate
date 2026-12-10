@@ -3,6 +3,7 @@ import type { Database } from "better-sqlite3";
 import { openDatabase } from "../src/db/db.js";
 import { createRoom, joinRoom, getRoom } from "../src/db/rooms.js";
 import { listEvents } from "../src/db/events.js";
+import { recordResult } from "../src/db/cards.js";
 import { concede, submitCard, waitForTurn } from "../src/domain/turn.js";
 
 const anchor = { repo: "r", branch: "b", commit: "c", env: "e" };
@@ -33,6 +34,14 @@ const factCard = (text: string, content: string) => ({
 const normCard = (text: string, content: string) => ({
   evidence: [{ ref: "e1", type: "doc" as const, locator: "规范", content }],
   rows: [{ kind: "N" as const, key: "N1", text, evidenceRefs: ["e1"] }],
+});
+
+const conclusionCard = (text: string, content: string) => ({
+  evidence: [{ ref: "e1", type: "repro" as const, locator: "录屏", content }],
+  rows: [
+    { kind: "F" as const, key: "F1", text, evidenceRefs: ["e1"] },
+    { kind: "C" as const, key: "C1", text: "是 bug", derives: ["F1"] },
+  ],
 });
 
 describe("turn orchestration", () => {
@@ -75,7 +84,8 @@ describe("turn orchestration", () => {
         evidence: [{ ref: "e1", type: "repro", locator: "录屏", content: "点击无变化" }],
         rows: [
           { kind: "F", key: "F1", text: "共同事实", evidenceRefs: ["e1"] },
-          { kind: "C", key: "C1", text: "不是 bug", derives: ["F1"] },
+          { kind: "F", key: "F2", text: "只有 R 看到的现象", evidenceRefs: ["e1"] },
+          { kind: "C", key: "C1", text: "不是 bug", derives: ["F2"] },
         ],
       },
       1,
@@ -122,6 +132,29 @@ describe("turn orchestration", () => {
   });
 
   it("accepts concede citing evidence newly introduced by the opponent", () => {
+    submitCard(db, roomId, "P", conclusionCard("点击无提示", "点击无变化"), 1); // E1
+    submitCard(db, roomId, "R", conclusionCard("点击有提示", "点击有变化"), 1); // E2, fact_gap
+
+    const r = concede(
+      db,
+      roomId,
+      "P",
+      ["E2"],
+      {
+        evidence: [{ ref: "e2", type: "repro", locator: "录屏", content: "点击有变化" }],
+        rows: [
+          { kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["e2"] },
+          { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
+        ],
+      },
+      1,
+    );
+    expect(r.ok).toBe(true);
+    expect(r.outcome.kind).toBe("aligned");
+    expect(getRoom(db, roomId)?.state).toBe("agreed");
+  });
+
+  it("rejects concede whose submitted card omits the cited evidence record", () => {
     submitCard(db, roomId, "P", factCard("点击无提示", "点击无变化"), 1); // E1
     submitCard(db, roomId, "R", factCard("点击有提示", "点击有变化"), 1); // E2, fact_gap
 
@@ -131,18 +164,96 @@ describe("turn orchestration", () => {
       "P",
       ["E2"],
       {
-        evidence: [{ ref: "e2", type: "repro", locator: "录屏", content: "点击有变化" }],
+        evidence: [{ ref: "e2", type: "repro", locator: "另一段录屏", content: "点击有变化" }],
         rows: [{ kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["e2"] }],
       },
       1,
     );
-    expect(r.ok).toBe(true);
-    expect(r.outcome.kind).toBe("aligned");
-    expect(getRoom(db, roomId)?.state).toBe("agreed");
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain("concede 引用的编号必须出现在你提交的卡片依据中：E2");
+    expect(getRoom(db, roomId)?.currentTurn).toBe("P");
   });
 
-  it("rejects concede citing evidence the conceding side authored, even when the opponent reused it", () => {
-    // Round 1: neither side adds evidence, so E1 is still unallocated.
+  it("passes the turn back when only the opponent's conclusion is broken", () => {
+    const docs = (content: string) => [
+      { ref: "d1", type: "doc" as const, locator: "规范", content, level: "L1" as const },
+    ];
+    submitCard(
+      db,
+      roomId,
+      "P",
+      {
+        evidence: [
+          { ref: "e1", type: "repro", locator: "录屏", content: "点击无变化" },
+          ...docs("规范 A"),
+        ],
+        rows: [
+          { kind: "F", key: "F1", text: "点击无提示", evidenceRefs: ["e1"] },
+          { kind: "N", key: "N1", text: "规范 A", evidenceRefs: ["d1"], level: "L1" },
+          { kind: "C", key: "C1", text: "是 bug", derives: ["F1", "N1"] },
+        ],
+      },
+      1,
+    );
+    submitCard(
+      db,
+      roomId,
+      "R",
+      {
+        evidence: [
+          { ref: "e2", type: "repro", locator: "录屏", content: "点击有变化" },
+          ...docs("规范 A"),
+        ],
+        rows: [
+          { kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["e2"] },
+          { kind: "N", key: "N1", text: "规范 A", evidenceRefs: ["d1"], level: "L1" },
+          { kind: "C", key: "C1", text: "是 bug", derives: ["F1", "N1"] },
+        ],
+      },
+      1,
+    );
+    expect(getRoom(db, roomId)?.currentTurn).toBe("P");
+
+    // P 修正事实后撤回 N1，令 R 上一轮的 C1 指向了已不存在于本轮对账里的行。
+    const r = submitCard(
+      db,
+      roomId,
+      "P",
+      {
+        evidence: [
+          { ref: "e1", type: "repro", locator: "录屏", content: "点击有变化" },
+          ...docs("规范 A"),
+        ],
+        rows: [
+          { kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["e1"] },
+          { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
+        ],
+      },
+      1,
+    );
+    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "R", keys: ["C1"] });
+    expect(r.text).toBe("对方的结论行需要修正，已把发话权交回对方。");
+    expect(getRoom(db, roomId)?.currentTurn).toBe("R");
+    expect(getRoom(db, roomId)?.state).toBe("turn_r");
+  });
+
+  it("replays an identical submission after the turn moved", () => {
+    const submitted = conclusionCard("点击无提示", "点击无变化");
+    submitCard(db, roomId, "P", submitted, 1);
+    recordResult(db, roomId, "P", 1, {
+      outcomeKind: "aligned",
+      terminal: true,
+      detail: { kind: "aligned" },
+    });
+    expect(getRoom(db, roomId)?.currentTurn).toBe("R");
+
+    const retry = submitCard(db, roomId, "P", submitted, 2);
+    expect(retry.ok).toBe(true);
+    expect(retry.outcome).toEqual({ kind: "aligned" });
+    expect(retry.text).not.toContain("现在不是你说话");
+  });
+
+  it("rejects concede citing evidence the conceding side authored, even when the opponent reused it", () => {    // Round 1: neither side adds evidence, so E1 is still unallocated.
     const noEvidence = (text: string, key: string) => ({
       rows: [{ kind: "F" as const, key, text, status: "no-access" as const }],
     });

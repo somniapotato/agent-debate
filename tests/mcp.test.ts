@@ -50,6 +50,40 @@ describe("mcp text", () => {
     expect(text).toContain("已达成一致");
   });
 
+  it("renders evidence content, locator, level, derives and the latest reconcile", () => {
+    submitCard(db, roomId, "P", {
+      evidence: [
+        { ref: "e1", type: "repro", locator: "录屏 00:12", content: "点击提交后页面无任何变化" },
+        { ref: "d1", type: "doc", locator: "PRD §3.2", content: "表单提交须在 1s 内给出可见反馈", level: "L1" },
+      ],
+      rows: [
+        { kind: "F", key: "F1", text: "点击提交后无任何提示", evidenceRefs: ["e1"] },
+        { kind: "N", key: "N1", text: "表单提交须在 1s 内给出可见反馈", evidenceRefs: ["d1"], level: "L1" },
+        { kind: "C", key: "C1", text: "是 bug", derives: ["F1", "N1"] },
+      ],
+    });
+    submitCard(db, roomId, "R", {
+      evidence: [
+        { ref: "e2", type: "repro", locator: "录屏 00:13", content: "点击提交后 1s 内出现 loading" },
+        { ref: "d1", type: "doc", locator: "PRD §3.2", content: "表单提交须在 1s 内给出可见反馈", level: "L1" },
+      ],
+      rows: [
+        { kind: "F", key: "F1", text: "点击提交后有 loading", evidenceRefs: ["e2"] },
+        { kind: "N", key: "N1", text: "表单提交须在 1s 内给出可见反馈", evidenceRefs: ["d1"], level: "L1" },
+      ],
+    });
+
+    const text = renderStatusText(db, roomId, "P");
+    expect(text).toContain("E1 · repro · 录屏 00:12 — 点击提交后页面无任何变化");
+    expect(text).toContain("E2 · doc · PRD §3.2 · L1 — 表单提交须在 1s 内给出可见反馈");
+    expect(text).toContain("E3 · repro · 录屏 00:13 — 点击提交后 1s 内出现 loading（对方本轮新增）");
+    expect(text).toContain("C1 ← F1 N1");
+    expect(text).toContain("对账：fact_gap");
+    expect(text).toContain("F1 [conflict]");
+    expect(text).toContain("N1 [agree]");
+    expect(text).toContain("C1 [single]");
+  });
+
   it("renders the row level for a norm row", () => {
     const r = submitCard(db, roomId, "P", {
       evidence: [{ ref: "e1", type: "doc", locator: "团队约定", content: "统一使用 pnpm" }],
@@ -59,8 +93,47 @@ describe("mcp text", () => {
     });
     expect(r.ok).toBe(true);
     const text = renderStatusText(db, roomId, "P");
-    expect(text).toContain("E1(团队约定)");
+    expect(text).toContain("E1 · doc · 团队约定 · L3 — 统一使用 pnpm");
     expect(text).not.toContain("E1(doc)");
+  });
+
+  it("includes the creator hint for the P side only", () => {
+    const created = createRoom(db, {
+      topic: "t",
+      anchor,
+      hint: "怀疑是缓存未刷新",
+      maxRounds: 4,
+      ttlMs: 1000,
+    });
+    expect(renderBrief(db, created.room.id, "P")).toContain(
+      "发起方方向提示（不参与对账）：怀疑是缓存未刷新",
+    );
+    expect(renderBrief(db, created.room.id, "R")).not.toContain("怀疑是缓存未刷新");
+  });
+
+  it("rejects a submission without a version anchor", async () => {
+    const server = buildMcpServer({ db, config, roomId, side: "P" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: "test", version: "0.0.0" });
+    await client.connect(clientTransport);
+    try {
+      const result = await client.callTool({
+        name: "debate_post",
+        arguments: {
+          rows: [{ kind: "F", key: "F1", text: "点击无提示", evidenceRefs: ["e1"] }],
+          evidence: [{ ref: "e1", type: "repro", locator: "录屏", content: "点击无变化" }],
+        },
+      });
+      expect(result.isError).toBe(true);
+      const content = result.content as Array<{ type: string; text?: string }>;
+      expect(content[0]?.text).toBe(
+        "必须声明版本锚点（仓库、分支、commit、环境），否则无法确认双方在讨论同一个版本。",
+      );
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 
   it("marks an invalid submission as a tool error with the domain text", async () => {
@@ -70,7 +143,10 @@ describe("mcp text", () => {
     const client = new Client({ name: "test", version: "0.0.0" });
     await client.connect(clientTransport);
     try {
-      const result = await client.callTool({ name: "debate_post", arguments: { rows: [] } });
+      const result = await client.callTool({
+        name: "debate_post",
+        arguments: { rows: [], anchor },
+      });
       expect(result.isError).toBe(true);
       const content = result.content as Array<{ type: string; text?: string }>;
       expect(content[0]?.text).toContain("卡片未通过对账");
