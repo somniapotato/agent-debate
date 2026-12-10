@@ -162,9 +162,11 @@ evidence = { ref: string, type: "code" | "repro" | "log" | "test" | "doc" | "scr
    只出现在一侧的行 → single_sided，不参与收敛
 
 2  依据校验
-   每行至少挂 1 个可解析的 evidence 编号
-   N 行必须带 level，缺省视为 L5
+   F/N 行必须挂至少 1 个可解析的 evidence 编号（no-access 行除外）
+   C 行不得挂依据
+   N 行必须有 level，缺省视为 L5
    不满足 → invalid，动作：要求该方修卡
+   归因到真正持有坏编号的那一侧
 
 3  逐行判状态
    双方文本与依据集合均相同     → agree
@@ -179,7 +181,9 @@ evidence = { ref: string, type: "code" | "repro" | "log" | "test" | "doc" | "scr
    以上皆无             → aligned
 
 5  结论行校验
-   C 行无法由已锁定的 F、N 推出 → bad_derivation
+   双方都提交过卡片后才校验；只有一方提交时跳过，避免首轮误判
+   所有 derives 必须指向状态为 agree 的行，缺行、指向单边行或指向 C 行都算失败
+   两侧从同一组 derives 推出不同文本的结论 → bad_derivation
    动作：要求该方重写 C，不计轮次
 
 6  输出
