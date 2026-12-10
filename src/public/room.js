@@ -77,7 +77,26 @@
   if (modal) {
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "verdict-title");
   }
+
+  function formatElapsed(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  }
+
+  const elapsed = root.querySelector(".elapsed");
+  const createdAt = Number.parseInt(elapsed?.dataset.created || "", 10);
+
+  function renderElapsed() {
+    if (!elapsed || !Number.isInteger(createdAt)) return;
+    elapsed.textContent = `已用 ${formatElapsed(Date.now() - createdAt)}`;
+  }
+
+  renderElapsed();
+  window.setInterval(renderElapsed, 30000);
 
   function focusVerdict() {
     window.requestAnimationFrame(() => {
@@ -106,11 +125,122 @@
     if (target && document.contains(target)) target.focus();
   }
 
+  function focusable(scope) {
+    return [...scope.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((el) => el instanceof HTMLElement && el.getClientRects().length > 0);
+  }
+
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !modal || modal.hidden) return;
-    event.preventDefault();
-    closeModal();
+    if (!modal || modal.hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeModal();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    // Keep Tab inside the dialog; background controls stay unreachable.
+    const items = focusable(modal);
+    if (items.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (!modal.contains(active)) {
+      event.preventDefault();
+      first.focus();
+      return;
+    }
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
   });
+
+  async function postHuman(body) {
+    const response = await fetch(`/room/${encodeURIComponent(roomId)}/human`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-debate-token": creds.p || creds.r || "",
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || "操作失败，请重试。");
+    }
+  }
+
+  const TERMINAL_STATES = new Set(["agreed", "needs_human", "abandoned"]);
+  const OPERABLE_STATES = new Set(["turn_p", "turn_r", "needs_human"]);
+  const actionBar = root.querySelector(".roomhead-actions");
+
+  function ensureAction(attribute, label) {
+    if (!actionBar) return null;
+    let button = actionBar.querySelector(`[${attribute}]`);
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "ghost";
+      button.setAttribute(attribute, "");
+      button.textContent = label;
+      actionBar.appendChild(button);
+    }
+    return button;
+  }
+
+  const recordButton = ensureAction("data-record", "记录");
+  const endButton = ensureAction("data-end", "结束");
+
+  function syncActions() {
+    const state = root.dataset.state;
+    if (recordButton) recordButton.hidden = !TERMINAL_STATES.has(state);
+    if (endButton) endButton.hidden = !OPERABLE_STATES.has(state);
+  }
+
+  // Re-opening the record after the dialog was closed must not strand the
+  // decision, so the header button replays the same terminal modal.
+  recordButton?.addEventListener("click", () => {
+    void showVerdict(root.dataset.state);
+  });
+
+  endButton?.addEventListener("click", async () => {
+    if (!window.confirm("结束这场辩论并转人工？")) return;
+    endButton.disabled = true;
+    try {
+      await postHuman({ kind: "end" });
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "结束失败，请重试。");
+    } finally {
+      endButton.disabled = false;
+    }
+  });
+
+  function endAction() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ghost";
+    button.textContent = "结束";
+    button.addEventListener("click", async () => {
+      if (!window.confirm("结束这场辩论并转人工？")) return;
+      button.disabled = true;
+      try {
+        await postHuman({ kind: "end" });
+        closeModal();
+        void refresh();
+      } catch (error) {
+        button.disabled = false;
+        window.alert(error instanceof Error ? error.message : "结束失败，请重试。");
+      }
+    });
+    return button;
+  }
 
   function fillCopyBlocks() {
     for (const pre of board.querySelectorAll("pre[data-copy]")) {
@@ -139,6 +269,16 @@
   board.addEventListener("click", async (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const toggle = target.closest("[data-join-toggle]");
+    if (toggle) {
+      const card = toggle.closest(".column")?.querySelector(".join-card");
+      if (card instanceof HTMLElement) {
+        card.hidden = !card.hidden;
+        card.classList.toggle("collapsed", card.hidden);
+        toggle.setAttribute("aria-expanded", String(!card.hidden));
+      }
+      return;
+    }
     const button = target.closest("[data-copy-btn]");
     if (!button || button.disabled) return;
     const command = commandFor(button.dataset.copyBtn);
@@ -229,6 +369,79 @@
     }, 60);
   }
 
+  const OUTCOME_LABELS = {
+    aligned: "已对齐",
+    fact_gap: "事实缺口",
+    norm_gap: "规范分歧",
+    unreachable: "无法继续",
+    invalid: "卡片无效",
+    bad_derivation: "结论推导不成立",
+    single_sided: "单边行",
+    no_conclusion: "缺少结论行",
+    different_question: "锚点不一致",
+  };
+
+  function outcomeLabel(value) {
+    if (!value || typeof value !== "object") return "未知结果";
+    const kind = typeof value.kind === "string" ? value.kind : "";
+    const base = OUTCOME_LABELS[kind] || kind || "未知结果";
+    const keys = Array.isArray(value.keys)
+      ? value.keys.filter((key) => typeof key === "string")
+      : [];
+    return keys.length ? `${base}（${keys.join("、")}）` : base;
+  }
+
+  // Mirrors the server-side describeEvent so live entries keep the same labels.
+  function describeEvent(event) {
+    const type = event.type;
+    const data = event.payload && typeof event.payload === "object" ? event.payload : {};
+    const side = typeof data.side === "string" ? data.side : "";
+    switch (type) {
+      case "room_created":
+        return `创建房间「${typeof data.topic === "string" ? data.topic : ""}」`;
+      case "side_joined":
+        return `${side} 侧已接入`;
+      case "room_started":
+        return `辩论开始：第 ${data.round ?? ""} 轮，${data.turn ?? ""} 侧先发言`;
+      case "turn_started":
+        return `轮到 ${data.turn ?? ""} 侧（第 ${data.round ?? ""} 轮）`;
+      case "card_posted": {
+        const rows = Array.isArray(data.rows) ? data.rows : [];
+        const keys = rows
+          .map((row) => (row && typeof row === "object" ? row.key : undefined))
+          .filter((key) => typeof key === "string");
+        return `${side} 侧提交第 ${data.round ?? ""} 轮卡片${keys.length ? `：${keys.join(" ")}` : ""}`;
+      }
+      case "card_rejected":
+        return `${side} 侧卡片被拒`;
+      case "reconciled":
+        return `对账：${outcomeLabel(data.outcome)}`;
+      case "agreed":
+        return "双方达成一致";
+      case "needs_human":
+        return `转人工：${outcomeLabel(data.outcome)}`;
+      case "round_limit_reached":
+        return `达到轮次上限（第 ${data.round ?? ""} 轮）`;
+      case "anchor_mismatch":
+        return `锚点不一致（${side} 侧）`;
+      case "human_verdict": {
+        const label =
+          typeof data.label === "string" ? data.label : typeof data.option === "string" ? data.option : "";
+        return `人工裁决：${label || "已提交"}`;
+      }
+      case "human_freeze":
+        return "人工冻结，转人工处理";
+      case "human_end":
+        return "人工结束房间";
+      case "human_substituted":
+        return `人工代答 ${side} 侧`;
+      case "expired":
+        return "房间过期，转只读";
+      default:
+        return type;
+    }
+  }
+
   function appendTimeline(event) {
     if (!timeline) return;
     const time = new Date(event.ts).toLocaleTimeString("zh-CN", { hour12: false });
@@ -236,7 +449,8 @@
       typeof event.actor === "string" && event.actor.startsWith("human:");
     const span = document.createElement("span");
     span.className = human ? "event human" : "event";
-    span.textContent = `▏${time}${human ? ` ${event.actor}` : ""} ${event.type}`;
+    span.dataset.seq = String(event.seq);
+    span.textContent = `▏${time} ${describeEvent(event)}`;
     timeline.appendChild(span);
     timeline.scrollLeft = timeline.scrollWidth;
   }
@@ -259,6 +473,7 @@
   function setState(state, turnText) {
     root.dataset.state = state;
     if (turnText) setTurnLabel(turnText);
+    syncActions();
   }
 
   function syncHead(event) {
@@ -363,10 +578,10 @@
   for (const type of TYPES) source.addEventListener(type, onEvent);
   source.addEventListener("closed", () => source.close());
 
-  function exportLink() {
+  function exportLink(label = "导出 markdown") {
     const link = document.createElement("a");
     link.href = `/room/${encodeURIComponent(roomId)}/export`;
-    link.textContent = "导出 markdown";
+    link.textContent = label;
     return link;
   }
 
@@ -456,20 +671,21 @@
       lastEvent && lastEvent.type === "anchor_mismatch" ? lastEvent : null;
 
     const heading = document.createElement("h2");
+    heading.id = "verdict-title";
     verdictBody.appendChild(heading);
 
     if (kind === "agreed") {
       heading.textContent = "■ 已锁定 · 一致";
       const data = await fetchVerdict();
       if (data.kind === "decided") verdictBody.appendChild(decisionBlock(data));
-      verdictBody.appendChild(actions(exportLink(), closeButton()));
+      verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
       openModal();
       return;
     }
 
     if (kind === "abandoned") {
       heading.textContent = "○ 已过期 · 房间关闭";
-      verdictBody.appendChild(actions(exportLink(), closeButton()));
+      verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
       openModal();
       return;
     }
@@ -484,7 +700,7 @@
     if (data.kind === "decided") {
       heading.textContent = "■ 已锁定 · 一致";
       verdictBody.appendChild(decisionBlock(data));
-      verdictBody.appendChild(actions(exportLink(), closeButton()));
+      verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
       openModal();
       return;
     }
@@ -498,7 +714,7 @@
       const note = document.createElement("p");
       note.textContent = "辩论无法继续，见时间线与导出。";
       verdictBody.appendChild(note);
-      verdictBody.appendChild(actions(exportLink(), closeButton()));
+      verdictBody.appendChild(actions(endAction(), exportLink(), closeButton()));
       openModal();
       return;
     }
@@ -594,12 +810,14 @@
 
     sync();
     verdictBody.appendChild(form);
-    verdictBody.appendChild(actions(exportLink(), closeButton()));
+    verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
     openModal();
   }
 
   fillCopyBlocks();
   labelRows(board);
+  syncActions();
+  if (timeline) timeline.scrollLeft = timeline.scrollWidth;
 
   if (root.dataset.state === "needs_human") void showVerdict("needs_human");
   else if (root.dataset.state === "agreed") void showVerdict("agreed");

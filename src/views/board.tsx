@@ -51,17 +51,35 @@ export function Board(props: {
           <section class={`column ${side === "P" ? "p" : "r"}`} data-side={side}>
             <header class="colhead">
               <span class="role">{side === "P" ? "P · 我方" : "R · 对方"}</span>
-              <span class={`presence ${props.presence[side] ? "on" : "off"}`}>
-                {props.presence[side] ? "✓ 已接入" : "○ 等待接入"}
+              <span class="colhead-actions">
+                {props.presence[side] && (
+                  <button
+                    type="button"
+                    class="join-toggle"
+                    data-join-toggle={side.toLowerCase()}
+                    aria-expanded="false"
+                    aria-controls={`join-${side.toLowerCase()}`}
+                  >
+                    接入命令
+                  </button>
+                )}
+                <span class={`presence ${props.presence[side] ? "on" : "off"}`}>
+                  {props.presence[side] ? "✓ 已接入" : "○ 等待接入"}
+                </span>
               </span>
             </header>
-            {!props.presence[side] && (
-              <div class="join-card">
-                <p>把接入命令交给这一侧的 AI</p>
-                <pre class="copy" data-copy={`${side.toLowerCase()}`}>等待读取本机凭据…</pre>
-                <button type="button" data-copy-btn={side.toLowerCase()}>复制</button>
-              </div>
-            )}
+            {/* The command stays in the DOM after joining so it can be re-opened
+                from the colhead; the visible preview is always redacted. */}
+            <div
+              class={`join-card${props.presence[side] ? " collapsed" : ""}`}
+              id={`join-${side.toLowerCase()}`}
+              data-join-card={side.toLowerCase()}
+              hidden={props.presence[side]}
+            >
+              <p>把接入命令交给这一侧的 AI</p>
+              <pre class="copy" data-copy={`${side.toLowerCase()}`}>等待读取本机凭据…</pre>
+              <button type="button" data-copy-btn={side.toLowerCase()}>复制</button>
+            </div>
             <ol class="rows">
               {order.map((key) => {
                 const row = rows.get(key);

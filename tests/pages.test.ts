@@ -66,6 +66,36 @@ describe("pages", () => {
     expect(html).toContain('data-after="1"');
   });
 
+  it("renders the elapsed time and the server-side timeline history", async () => {
+    const roomId = await makeRoom();
+    const res = await app.request(`/room/${roomId}`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toMatch(/已用 \d{2}:\d{2}/);
+    expect(html).toMatch(/id="timeline"[\s\S]*data-seq="1"/);
+    expect(html).toContain("创建房间");
+  });
+
+  it("renders the status legend under the board", async () => {
+    const roomId = await makeRoom();
+    const res = await app.request(`/room/${roomId}`);
+    const html = await res.text();
+    expect(html).toContain("■");
+    expect(html).toContain("▲");
+    expect(html).toContain("○");
+    expect(html).toContain("不可达");
+    expect(html).toContain("45° 斜纹 = 冲突");
+  });
+
+  it("renders the record button for a terminal room", async () => {
+    const roomId = await makeRoom();
+    markTerminal(roomId);
+    const res = await app.request(`/room/${roomId}`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("记录");
+  });
+
   it("closes the SSE stream once the room is terminal", async () => {
     const roomId = await makeRoom();
     markTerminal(roomId);

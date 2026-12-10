@@ -46,6 +46,15 @@
   src: url("/public/fonts/archivo-latin.woff2") format("woff2");
 }
 
+/* Commit Mono ships as a single variable file (OFL, license beside it). */
+@font-face {
+  font-family: "Commit Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/public/fonts/commit-mono-vf.woff2") format("woff2");
+}
+
 * { box-sizing: border-box; }
 
 html {
@@ -170,7 +179,17 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 
 /* Room -------------------------------------------------------------------- */
 
-.room { max-width: 1600px; margin: 0 auto; padding: 0 24px 24px; }
+.room {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 56px);
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 24px 24px;
+}
+
+/* The board absorbs spare height so the ticker can sit on the bottom edge. */
+.room > #board { flex: 1 0 auto; }
 
 .roomhead {
   display: flex;
@@ -181,12 +200,18 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   padding: 12px 0;
 }
 
-.roomid, .round, .turn {
+.roomid, .round, .turn, .elapsed {
   font: 12px var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
   white-space: nowrap;
 }
+
+.roomhead-actions { display: inline-flex; gap: 8px; }
+
+.roomhead-actions button { padding: 4px 10px; font-size: 12px; }
+
+.roomhead-actions button[hidden] { display: none; }
 
 .roomhead h1 {
   flex: 1;
@@ -215,11 +240,24 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   height: 32px;
   border-bottom: 1px solid var(--line);
 }
 
+.colhead-actions { display: inline-flex; align-items: center; gap: 12px; }
+
 .role { font: 600 13px var(--sans); }
+
+.join-toggle {
+  padding: 2px 8px;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-dim);
+  font: 11px var(--mono);
+}
+
+.join-toggle:hover { color: var(--ink); background: rgba(21, 24, 27, .06); }
 
 .presence {
   display: inline-flex;
@@ -293,24 +331,32 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 
 .rows .row.agree > * { transform: translateX(var(--retract, 0)); }
 
-/* A 1px notch runs from each row to the centre spine. */
+/* Signature notch: a 6px square centred on the spine edge. Hollow until the
+   row settles, then the matching status fills or outlines it. */
 .rows .row::after {
   content: "";
   position: absolute;
   top: 50%;
-  right: calc(-1 * var(--gutter));
-  width: var(--gutter);
-  height: 1px;
-  background: var(--line);
+  right: calc(-1 * var(--gutter) - 3px);
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border: 1px solid var(--line);
+  background-color: transparent;
+  transition: background-color .14s var(--ease), border-color .14s var(--ease);
   pointer-events: none;
 }
 
-.column.r .rows .row::after { right: auto; left: calc(-1 * var(--gutter)); }
+.column.r .rows .row::after { right: auto; left: calc(-1 * var(--gutter) - 3px); }
 
-.rows .row.agree::after { background: var(--ok); }
-.rows .row.conflict::after { background: var(--bad); }
-.rows .row.unreachable::after { background: var(--muted); }
-.rows .row.pending::after, .rows .row.single_sided::after { background: var(--warn); }
+.rows .row[data-status="agree"]::after {
+  border-color: var(--ok);
+  background-color: var(--ok);
+}
+
+.rows .row[data-status="conflict"]::after { border-color: var(--bad); }
+
+.rows .row[data-status="unreachable"]::after { border-color: var(--muted); }
 
 /* Signature: only a resolving row animates, retracting 2px into the spine. */
 .rows .row.is-resolving > * { animation: row-settle .14s var(--ease); }
@@ -354,6 +400,9 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   background: var(--ground);
 }
 
+/* Collapsed after joining; the colhead button re-opens it. */
+.join-card[hidden] { display: none; }
+
 .join-card p { margin: 0 0 12px; color: var(--ink-dim); font-size: 13px; }
 
 .join-card pre {
@@ -369,11 +418,44 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 
 .join-card button { padding: 8px 16px; font-size: 13px; }
 
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-dim);
+  font: 11px var(--mono);
+}
+
+.legend .lg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+.legend .mark { font: 11px var(--mono); font-style: normal; }
+.legend .mark.agree { color: var(--ok); }
+.legend .mark.conflict { color: var(--bad); }
+.legend .mark.pending { color: var(--warn); }
+.legend .mark.unreachable { color: var(--muted); }
+
+.legend .hatch {
+  display: inline-block;
+  width: 20px;
+  height: 10px;
+  border: 1px solid var(--line);
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(179, 38, 30, .35) 0 1px,
+    transparent 1px 4px
+  );
+}
+
 .timeline {
   display: flex;
   align-items: center;
   gap: 12px;
   height: 48px;
+  margin-top: auto;
   padding: 0 4px;
   overflow-x: auto;
   border-top: 1px solid var(--line);
@@ -569,5 +651,6 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 
 @media (prefers-reduced-motion: reduce) {
   .rows .row > * { transition: none; }
+  .rows .row::after { transition: none; }
   .rows .row.is-resolving > *, .rows .row.is-resolving .mark { animation: none; }
 }

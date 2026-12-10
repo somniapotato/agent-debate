@@ -71,6 +71,7 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
       status,
       presence,
       latestSeq,
+      events,
     };
   }
 
