@@ -5,7 +5,7 @@
 ## 本地运行
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -19,7 +19,13 @@ docker run -p 8787:8787 -v debate-data:/data debate
 cloudflared tunnel --url http://localhost:8787
 ```
 
-把 cloudflared 给出的公网地址作为 `BASE_URL` 交给对方即可。
+把 cloudflared 给出的公网地址直接打开，页面里的接入命令按浏览器当前的 `location.origin` 生成，复制给两边即可。
+
+`BASE_URL` 不参与生成接入地址，只影响启动日志里打印的地址和入站请求 URL 的解析。想改启动日志里显示的地址可以这样启动：
+
+```bash
+docker run -p 8787:8787 -e BASE_URL=https://debate.example.com -v debate-data:/data debate
+```
 
 ## 规则
 

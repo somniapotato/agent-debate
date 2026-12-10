@@ -30,22 +30,28 @@ async function connect(side: "p" | "r") {
   return client;
 }
 
-const p = await connect("p");
-const r = await connect("r");
-await p.callTool({ name: "debate_brief", arguments: {} });
-await r.callTool({ name: "debate_brief", arguments: {} });
+let p: Client | undefined;
+let r: Client | undefined;
+try {
+  p = await connect("p");
+  r = await connect("r");
+  await p.callTool({ name: "debate_brief", arguments: {} });
+  await r.callTool({ name: "debate_brief", arguments: {} });
 
-const card = {
-  evidence: [{ ref: "e1", type: "repro", locator: "录屏 00:12", content: "点击后无任何变化" }],
-  rows: [
-    { kind: "F", key: "F1", text: "点击提交后无任何提示", evidenceRefs: ["e1"] },
-    { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
-  ],
-};
+  const card = {
+    evidence: [{ ref: "e1", type: "repro", locator: "录屏 00:12", content: "点击后无任何变化" }],
+    rows: [
+      { kind: "F", key: "F1", text: "点击提交后无任何提示", evidenceRefs: ["e1"] },
+      { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
+    ],
+  };
 
-const pRes = await p.callTool({ name: "debate_post", arguments: card });
-console.log(pRes.content);
-const rRes = await r.callTool({ name: "debate_post", arguments: card });
-console.log(rRes.content);
-
-await server.close();
+  const pRes = await p.callTool({ name: "debate_post", arguments: card });
+  console.log(pRes.content);
+  const rRes = await r.callTool({ name: "debate_post", arguments: card });
+  console.log(rRes.content);
+} finally {
+  await p?.close();
+  await r?.close();
+  await server.close();
+}

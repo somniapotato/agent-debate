@@ -12,7 +12,9 @@ ENV NODE_ENV=production PORT=8787 DB_PATH=/data/debate.db
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/src ./src
 COPY --from=build /app/package.json ./
-RUN mkdir -p /data
+COPY --from=build /app/tsconfig.json ./
+RUN mkdir -p /data && chown node:node /data
+USER node
 VOLUME /data
 EXPOSE 8787
 CMD ["npm", "start"]

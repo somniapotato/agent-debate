@@ -10,7 +10,7 @@ export async function handleMcp(
   res: ServerResponse,
   deps: { db: Database; config: Config },
 ): Promise<void> {
-  // 无状态传输没有服务端主动推送，GET/DELETE 不应保持长连接。
+  // 无状态传输没有服务端主动推送，除 POST 外的请求（GET/DELETE 等）一律拒绝，避免客户端打开永不结束的 SSE 流。
   if (req.method !== "POST") {
     res.statusCode = 405;
     res.setHeader("allow", "POST");
