@@ -66,6 +66,18 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
             side === choice.option.side ? "agree" : "overruled";
         }
       }
+      // When the human consistently chose one side, that side's conclusion
+      // follows from the decided norms; the other side's conclusion is overruled.
+      const chosenSides = new Set(verdict.choices.map((choice) => choice.option.side));
+      if (chosenSides.size === 1) {
+        const settled = [...chosenSides][0]!;
+        for (const side of ["P", "R"] as Side[]) {
+          const conclusion = cards[side].find((candidate) => candidate.kind === "C");
+          if (!conclusion) continue;
+          rowStatus[`${side}:${conclusion.kind}:${conclusion.key}`] =
+            side === settled ? "agree" : "overruled";
+        }
+      }
     }
     const presence = { P: false, R: false } as Record<Side, boolean>;
     for (const e of events) {
