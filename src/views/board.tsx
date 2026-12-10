@@ -4,6 +4,8 @@ const MARK: Record<string, string> = {
   agree: "■", conflict: "▲", unreachable: "!", single_sided: "○", pending: "○",
 };
 
+const FALLBACK_MARK = "○";
+
 export function Board(props: {
   room: Room;
   cards: Record<Side, StoredRow[]>;
@@ -31,10 +33,10 @@ export function Board(props: {
           )}
           <ol class="rows">
             {props.cards[side].map((row) => {
-              const st = props.status[row.key] ?? "pending";
+              const st = props.status[`${row.kind}:${row.key}`] ?? "pending";
               return (
                 <li class={`row ${st}`} data-key={row.key} data-status={st}>
-                  <span class="mark">{MARK[st]}</span>
+                  <span class="mark">{MARK[st] ?? FALLBACK_MARK}</span>
                   <span class="kind">{row.kind}</span>
                   <span class="key">{row.key}</span>
                   <span class="text">{row.text}</span>

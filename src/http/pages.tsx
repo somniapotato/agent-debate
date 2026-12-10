@@ -10,6 +10,15 @@ import { RoomPage } from "../views/room.js";
 import { Board } from "../views/board.js";
 import type { Side } from "../domain/types.js";
 
+const TERMINAL_STATES = ["agreed", "needs_human", "abandoned"];
+
+function parseCursor(header: string | undefined, query: string | undefined): number {
+  const raw = header && header.trim() !== "" ? header : query;
+  if (raw == null || raw.trim() === "") return 0;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && Number.isInteger(n) && n >= 0 ? n : 0;
+}
+
 export function pageRoutes(deps: { db: Database; config: Config }) {
   const app = new Hono();
 
@@ -37,15 +46,23 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
     const status: Record<string, string> = {};
     for (const e of events) {
       if (e.type === "reconciled") {
-        const payload = e.payload as { rows?: Array<{ key: string; status: string }> };
-        for (const r of payload.rows ?? []) status[r.key] = r.status;
+        const payload = e.payload as { rows?: Array<{ kind: string; key: string; status: string }> };
+        for (const r of payload.rows ?? []) status[`${r.kind}:${r.key}`] = r.status;
       }
     }
     const presence = { P: false, R: false } as Record<Side, boolean>;
     for (const e of events) {
       if (e.type === "side_joined") presence[(e.payload as { side: Side }).side] = true;
     }
-    return { room, cards: latestCards(deps.db, roomId), evidence: latestEvidence(deps.db, roomId), status, presence };
+    const latestSeq = events.reduce((max, e) => Math.max(max, e.seq), 0);
+    return {
+      room,
+      cards: latestCards(deps.db, roomId),
+      evidence: latestEvidence(deps.db, roomId),
+      status,
+      presence,
+      latestSeq,
+    };
   }
 
   app.get("/room/:id", (c) => {
@@ -65,21 +82,45 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
   app.get("/room/:id/events", (c) => {
     const roomId = c.req.param("id");
     if (!getRoom(deps.db, roomId)) return c.notFound();
-    const header = c.req.header("last-event-id");
-    let after = Number(header ?? c.req.query("after") ?? 0);
+    const initialAfter = parseCursor(c.req.header("last-event-id"), c.req.query("after"));
     return streamSSE(c, async (stream) => {
-      while (true) {
+      let after = initialAfter;
+      let stopped = false;
+      let wake: (() => void) | null = null;
+
+      stream.onAbort(() => {
+        stopped = true;
+        wake?.();
+      });
+
+      const sleep = (ms: number) =>
+        new Promise<void>((resolve) => {
+          if (stopped || stream.aborted) return resolve();
+          const timer = setTimeout(() => {
+            wake = null;
+            resolve();
+          }, ms);
+          wake = () => {
+            clearTimeout(timer);
+            wake = null;
+            resolve();
+          };
+        });
+
+      while (!stopped && !stream.aborted) {
         const events = listEvents(deps.db, roomId, after);
         for (const e of events) {
           after = e.seq;
           await stream.writeSSE({ id: String(e.seq), event: e.type, data: JSON.stringify(e) });
+          if (stopped || stream.aborted) return;
         }
         const room = getRoom(deps.db, roomId);
-        if (!room || ["agreed", "needs_human", "abandoned"].includes(room.state)) {
+        if (!room || TERMINAL_STATES.includes(room.state)) {
           await stream.writeSSE({ event: "closed", data: "{}" });
           break;
         }
-        await new Promise((r) => setTimeout(r, 500));
+        if (stopped || stream.aborted) break;
+        await sleep(500);
       }
     });
   });

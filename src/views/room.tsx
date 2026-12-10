@@ -8,6 +8,7 @@ export function RoomPage(props: {
   evidence: Map<string, EvidenceRecord>;
   status: Record<string, string>;
   presence: Record<Side, boolean>;
+  latestSeq: number;
   verdict: { kind: string; question: string; options: unknown } | null;
 }) {
   const { room } = props;
@@ -21,7 +22,7 @@ export function RoomPage(props: {
           <span class="turn"><i class="dot live" /> {turn}</span>
           <span class="round">第 {room.round}/{room.maxRounds} 轮</span>
         </header>
-        <div id="board" data-after="0">
+        <div id="board" data-after={String(props.latestSeq)}>
           <Board
             room={props.room}
             cards={props.cards}

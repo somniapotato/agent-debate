@@ -12,6 +12,20 @@ beforeEach(() => {
   app = createApp({ db, config: { ...loadConfig({}), dbPath: ":memory:" } });
 });
 
+async function makeRoom(): Promise<string> {
+  const created = await app.request("/rooms", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ topic: "t", repo: "r", branch: "b", commit: "c", env: "e" }),
+  });
+  const location = created.headers.get("location")!;
+  return location.split("?")[0]!.split("#")[0]!.replace("/room/", "");
+}
+
+function markTerminal(roomId: string): void {
+  db.prepare("update rooms set state = 'agreed' where id = ?").run(roomId);
+}
+
 describe("pages", () => {
   it("renders the create form", async () => {
     const res = await app.request("/");
@@ -49,5 +63,35 @@ describe("pages", () => {
     const html = await res.text();
     expect(html).toContain("等待接入");
     expect(html).toContain("时间线");
+    expect(html).toContain('data-after="1"');
+  });
+
+  it("closes the SSE stream once the room is terminal", async () => {
+    const roomId = await makeRoom();
+    markTerminal(roomId);
+    const res = await app.request(`/room/${roomId}/events`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain("event: closed");
+  });
+
+  it("falls back to seq 0 when ?after is not numeric", async () => {
+    const roomId = await makeRoom();
+    markTerminal(roomId);
+    const res = await app.request(`/room/${roomId}/events?after=abc`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain("event: room_created");
+    expect(body).toContain("event: closed");
+  });
+
+  it("renders the board fragment with both columns and the spine", async () => {
+    const roomId = await makeRoom();
+    const res = await app.request(`/room/${roomId}/board`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('data-side="P"');
+    expect(html).toContain('data-side="R"');
+    expect(html).toContain('class="spine"');
   });
 });
