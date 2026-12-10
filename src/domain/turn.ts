@@ -1,0 +1,119 @@
+import type { Database } from "better-sqlite3";
+import type { EvidenceInput, RowInput, Side } from "./types.js";
+import { getRoom, advanceTurn } from "../db/rooms.js";
+import { latestCards, latestEvidence, opponentLatestEvidenceCodes, recordResult, saveCard } from "../db/cards.js";
+import { appendEvent } from "../db/events.js";
+import { reconcile, type Outcome } from "./reconcile.js";
+import { validateCard } from "./validate.js";
+
+export interface SubmitOutcome {
+  ok: boolean;
+  outcome: Outcome | { kind: "wrong_turn" } | { kind: "card_invalid"; errors: string[] };
+  text: string;
+  evidenceMap: Record<string, string>;
+}
+
+const TERMINAL = new Set(["agreed", "needs_human", "abandoned"]);
+
+export function submitCard(
+  db: Database,
+  roomId: string,
+  side: Side,
+  input: { rows?: RowInput[]; evidence?: EvidenceInput[] },
+  now = Date.now(),
+): SubmitOutcome {
+  const room = getRoom(db, roomId);
+  if (!room) return { ok: false, outcome: { kind: "wrong_turn" }, text: "房间不存在", evidenceMap: {} };
+  if (room.currentTurn !== side || TERMINAL.has(room.state))
+    return { ok: false, outcome: { kind: "wrong_turn" }, text: "现在不是你说话，请调用 debate_wait", evidenceMap: {} };
+
+  const validated = validateCard(side, input);
+  if (!validated.ok) {
+    appendEvent(db, roomId, "card_rejected", { side, errors: validated.errors }, side, now);
+    return {
+      ok: true,
+      outcome: { kind: "invalid", side, errors: validated.errors },
+      text: validated.errors.join("\n"),
+      evidenceMap: {},
+    };
+  }
+
+  const { evidenceMap } = saveCard(db, roomId, side, validated.value, room.round, now);
+  appendEvent(db, roomId, "card_posted", { side, round: room.round, rows: validated.value.rows }, side, now);
+
+  const cards = latestCards(db, roomId);
+  const result = reconcile({
+    anchorMismatch: false,
+    cards,
+    evidence: latestEvidence(db, roomId),
+  });
+
+  appendEvent(db, roomId, "reconciled", { side, outcome: result.outcome, rows: result.rows }, "system", now);
+  recordResult(db, roomId, side, room.round, {
+    outcomeKind: result.outcome.kind,
+    terminal: ["aligned", "needs_human", "unreachable", "norm_gap", "different_question"].includes(result.outcome.kind),
+    detail: result.outcome,
+  });
+
+  const terminal = ["aligned", "unreachable", "norm_gap", "different_question"].includes(result.outcome.kind);
+  if (terminal) {
+    const state = result.outcome.kind === "aligned" ? "agreed" : "needs_human";
+    db.prepare("update rooms set state = ?, current_turn = null where id = ? and state in ('turn_p','turn_r')").run(state, roomId);
+    appendEvent(db, roomId, state === "agreed" ? "agreed" : "needs_human", { outcome: result.outcome }, "system", now);
+    return { ok: true, outcome: result.outcome, text: "", evidenceMap };
+  }
+
+  if (result.outcome.kind === "invalid" || result.outcome.kind === "bad_derivation") {
+    return { ok: true, outcome: result.outcome, text: "", evidenceMap };
+  }
+
+  advanceTurn(db, roomId, side, now);
+  return { ok: true, outcome: result.outcome, text: "", evidenceMap };
+}
+
+export async function waitForTurn(
+  db: Database,
+  roomId: string,
+  side: Side,
+  timeoutMs: number,
+  pollMs = 100,
+): Promise<"turn" | "terminal" | "idle"> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const room = getRoom(db, roomId);
+    if (!room) return "terminal";
+    if (TERMINAL.has(room.state)) return "terminal";
+    if (room.currentTurn === side) return "turn";
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+  return "idle";
+}
+
+export function concede(
+  db: Database,
+  roomId: string,
+  side: Side,
+  citedIds: string[],
+  input: { rows?: RowInput[]; evidence?: EvidenceInput[] },
+  now = Date.now(),
+): SubmitOutcome {
+  const allowed = new Set(opponentLatestEvidenceCodes(db, roomId, side));
+  if (citedIds.length === 0) {
+    return {
+      ok: false,
+      outcome: { kind: "wrong_turn" },
+      text: "拒绝：concede 必须引用对方新增的依据编号。若只是补充信息，请用 debate_post。",
+      evidenceMap: {},
+    };
+  }
+  const invalid = citedIds.filter((id) => !allowed.has(id));
+  if (invalid.length) {
+    return {
+      ok: false,
+      outcome: { kind: "wrong_turn" },
+      text: `拒绝：concede 引用的 ${invalid.join("、")} 不存在于对方最新一轮。可用编号：${[...allowed].join(" ") || "（无）"}`,
+      evidenceMap: {},
+    };
+  }
+  return submitCard(db, roomId, side, input, now);
+}
