@@ -136,7 +136,7 @@ export function RoomPage(props: {
           <span class="roomid">{room.id}</span>
           <h1>{room.topic}</h1>
           {props.demo ? <span class="demo">示例数据</span> : null}
-          <span class="turn"><i class={`dot${terminal ? "" : " live"}`} /> {turn}</span>
+          <span class="turn"><i class={`dot${!terminal && room.currentTurn ? " live" : ""}`} /> {turn}</span>
           <span class="round">第 {room.round}/{room.maxRounds} 轮</span>
           <span class="elapsed" data-created={String(room.createdAt)}>
             已用 {formatElapsed(Date.now() - room.createdAt)}

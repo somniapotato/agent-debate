@@ -521,6 +521,18 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 .modal-body p { margin: 0 0 16px; }
 .modal-body li { margin: 8px 0; }
 
+.modal-body .anchor-note { font-size: 13px; line-height: 1.5; opacity: .85; }
+.modal-body .decision { display: grid; gap: 12px; margin: 0 0 16px; }
+.modal-body .choice { margin: 0; font-size: 14px; line-height: 1.5; }
+.modal-body .muted { margin: 0; font-size: 12px; opacity: .7; }
+.modal-body .verdict-group {
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid rgba(232, 230, 225, .28);
+  border-radius: 2px;
+}
+.modal-body .verdict-group legend { padding: 0 6px; font: 12px var(--mono); }
+
 .modal-body a {
   display: inline-block;
   margin-top: 16px;
