@@ -10,6 +10,17 @@ export async function handleMcp(
   res: ServerResponse,
   deps: { db: Database; config: Config },
 ): Promise<void> {
+  // 无状态传输没有服务端主动推送，GET/DELETE 不应保持长连接。
+  if (req.method !== "POST") {
+    res.statusCode = 405;
+    res.setHeader("allow", "POST");
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null }),
+    );
+    return;
+  }
+
   const url = new URL(req.url ?? "/", deps.config.baseUrl);
   const roomId = url.searchParams.get("room") ?? "";
   const token = url.searchParams.get("token") ?? "";
