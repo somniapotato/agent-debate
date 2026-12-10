@@ -188,8 +188,8 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   padding: 0 24px 24px;
 }
 
-/* The board absorbs spare height so the ticker can sit on the bottom edge. */
-.room > #board { flex: 1 0 auto; }
+/* The board keeps its content height; the ticker's auto margin absorbs spare height. */
+.room > #board { flex: 0 0 auto; }
 
 .roomhead {
   display: flex;
