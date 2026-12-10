@@ -141,6 +141,37 @@ describe("turn orchestration", () => {
     expect(getRoom(db, roomId)?.state).toBe("agreed");
   });
 
+  it("rejects concede citing evidence the conceding side authored, even when the opponent reused it", () => {
+    // Round 1: neither side adds evidence, so E1 is still unallocated.
+    const noEvidence = (text: string, key: string) => ({
+      rows: [{ kind: "F" as const, key, text, status: "no-access" as const }],
+    });
+    submitCard(db, roomId, "P", noEvidence("点击无提示", "F1"), 1);
+    submitCard(db, roomId, "R", noEvidence("点击有提示", "F2"), 1);
+    expect(getRoom(db, roomId)?.round).toBe(2);
+
+    // Round 2: P introduces E1, then R's latest card reuses that same evidence.
+    submitCard(db, roomId, "P", factCard("点击无提示", "点击无变化"), 1); // E1 authored by P, round 2
+    submitCard(db, roomId, "R", factCard("点击有提示", "点击无变化"), 1); // reuses E1
+    expect(getRoom(db, roomId)?.currentTurn).toBe("P"); // P would otherwise be in-turn
+
+    const r = concede(
+      db,
+      roomId,
+      "P",
+      ["E1"],
+      {
+        evidence: [{ ref: "e1", type: "repro", locator: "录屏", content: "点击无变化" }],
+        rows: [{ kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["e1"] }],
+      },
+      1,
+    );
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain("不是对方本轮新增的依据");
+    expect(r.text).toContain("可用编号：（无）");
+    expect(getRoom(db, roomId)?.currentTurn).toBe("P");
+  });
+
   it("moves to needs_human and clears the turn on a norm conflict", () => {
     submitCard(db, roomId, "P", normCard("应当阻止", "规范 A"), 1);
     const r = submitCard(db, roomId, "R", normCard("不应当阻止", "规范 B"), 1);

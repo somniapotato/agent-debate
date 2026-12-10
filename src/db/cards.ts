@@ -192,8 +192,8 @@ export function opponentNewEvidenceCodes(db: Database, roomId: string, side: Sid
   const addedThisRound = new Set(
     (
       db
-        .prepare("select code from evidence where room_id = ? and round_added = ?")
-        .all(roomId, card.round) as Array<{ code: string }>
+        .prepare("select code from evidence where room_id = ? and side = ? and round_added = ?")
+        .all(roomId, other, card.round) as Array<{ code: string }>
     ).map((r) => r.code),
   );
   return referenced.filter((code) => addedThisRound.has(code));
