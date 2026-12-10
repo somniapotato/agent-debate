@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "better-sqlite3";
 import { openDatabase } from "../src/db/db.js";
-import { advanceTurn, createRoom, getRoom, joinRoom, resolveToken } from "../src/db/rooms.js";
+import { advanceTurn, createRoom, getRoom, joinRoom, resolveHumanKey, resolveToken } from "../src/db/rooms.js";
 import { listEvents } from "../src/db/events.js";
 
 const anchor = { repo: "web-x", branch: "feat/login", commit: "3f2a1c", env: "staging" };
@@ -19,6 +19,20 @@ describe("rooms", () => {
     expect(resolveToken(db, room.id, tokens.P)).toBe("P");
     expect(resolveToken(db, room.id, tokens.R)).toBe("R");
     expect(resolveToken(db, room.id, "nope")).toBeNull();
+  });
+
+  it("issues a separate human key that no agent token can satisfy", () => {
+    const { room, tokens, humanKey } = createRoom(db, {
+      topic: "t",
+      anchor,
+      maxRounds: 4,
+      ttlMs: 1000,
+    });
+    expect(resolveHumanKey(db, room.id, humanKey)).toBe(true);
+    expect(resolveHumanKey(db, room.id, tokens.P)).toBe(false);
+    expect(resolveHumanKey(db, room.id, tokens.R)).toBe(false);
+    expect(resolveHumanKey(db, room.id, "")).toBe(false);
+    expect(resolveToken(db, room.id, humanKey)).toBeNull();
   });
 
   it("starts the debate when the second side joins", () => {

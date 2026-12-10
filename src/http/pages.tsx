@@ -27,7 +27,7 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
 
   app.post("/rooms", async (c) => {
     const form = await c.req.parseBody();
-    const { room, tokens } = createRoom(deps.db, {
+    const { room, tokens, humanKey } = createRoom(deps.db, {
       topic: String(form.topic ?? "").trim() || "未命名议题",
       anchor: {
         repo: String(form.repo ?? ""), branch: String(form.branch ?? ""),
@@ -38,7 +38,7 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
       maxRounds: deps.config.maxRounds,
       ttlMs: deps.config.roomTtlMs,
     });
-    return c.redirect(`/room/${room.id}#p=${tokens.P}&r=${tokens.R}`, 303);
+    return c.redirect(`/room/${room.id}#p=${tokens.P}&r=${tokens.R}&h=${humanKey}`, 303);
   });
 
   function boardData(roomId: string) {
@@ -52,11 +52,19 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
         for (const r of payload.rows ?? []) status[`${r.kind}:${r.key}`] = r.status;
       }
     }
-    // A human decision settles the whole room: the conflicting rows are no
-    // longer open questions, so the board must stop painting them as conflicts.
-    if (room.state === "agreed" && latestVerdict(deps.db, roomId)) {
-      for (const side of ["P", "R"] as Side[]) {
-        for (const row of cards[side]) status[`${row.kind}:${row.key}`] = "agree";
+    // A human decision is per key: the chosen side's row settles, the other
+    // side's row for that key is overruled, and untouched rows keep their last
+    // reconcile status instead of being painted as agreement.
+    const verdict = latestVerdict(deps.db, roomId);
+    const rowStatus: Record<string, string> = {};
+    if (verdict) {
+      for (const choice of verdict.choices) {
+        for (const side of ["P", "R"] as Side[]) {
+          const row = cards[side].find((candidate) => candidate.key === choice.key);
+          if (!row) continue;
+          rowStatus[`${side}:${row.kind}:${choice.key}`] =
+            side === choice.option.side ? "agree" : "overruled";
+        }
       }
     }
     const presence = { P: false, R: false } as Record<Side, boolean>;
@@ -69,6 +77,7 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
       cards,
       evidence: latestEvidence(deps.db, roomId),
       status,
+      rowStatus,
       presence,
       latestSeq,
       events,

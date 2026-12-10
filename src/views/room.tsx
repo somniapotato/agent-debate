@@ -66,6 +66,16 @@ export function describeEvent(type: string, payload: unknown): string {
     case "anchor_mismatch":
       return `锚点不一致（${side} 侧）`;
     case "human_verdict": {
+      const choices = Array.isArray(data.choices) ? data.choices : [];
+      if (choices.length) {
+        const parts = choices.map((choice) => {
+          const item = (choice && typeof choice === "object" ? choice : {}) as Record<string, unknown>;
+          const key = typeof item.key === "string" ? item.key : "";
+          const label = typeof item.label === "string" ? item.label : "";
+          return `${key} ${label}`.trim();
+        });
+        return `人工裁决：${parts.join("；")}`;
+      }
       const label =
         typeof data.label === "string" ? data.label : typeof data.option === "string" ? data.option : "";
       return `人工裁决：${label || "已提交"}`;
@@ -99,6 +109,7 @@ export function RoomPage(props: {
   cards: Record<Side, StoredRow[]>;
   evidence: Map<string, EvidenceRecord>;
   status: Record<string, string>;
+  rowStatus?: Record<string, string>;
   presence: Record<Side, boolean>;
   latestSeq: number;
   events: EventRecord[];
@@ -135,6 +146,7 @@ export function RoomPage(props: {
             cards={props.cards}
             evidence={props.evidence}
             status={props.status}
+            rowStatus={props.rowStatus}
             presence={props.presence}
           />
         </div>
@@ -143,6 +155,7 @@ export function RoomPage(props: {
           <span class="lg"><i class="mark conflict" aria-hidden="true">▲</i>冲突</span>
           <span class="lg"><i class="mark pending" aria-hidden="true">○</i>待定</span>
           <span class="lg"><i class="mark unreachable" aria-hidden="true">!</i>不可达</span>
+          <span class="lg"><i class="mark overruled" aria-hidden="true">—</i>未采纳</span>
           <span class="lg"><i class="hatch" aria-hidden="true" />45° 斜纹 = 冲突</span>
         </p>
         <footer class="timeline" id="timeline">

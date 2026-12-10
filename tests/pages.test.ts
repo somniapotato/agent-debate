@@ -48,6 +48,8 @@ describe("pages", () => {
     expect(res.status).toBe(303);
     const location = res.headers.get("location") ?? "";
     expect(location).toMatch(/\/room\/room_[a-f0-9]+\#p=/);
+    expect(location).toContain("&r=");
+    expect(location).toContain("&h=");
   });
 
   it("renders a room page", async () => {

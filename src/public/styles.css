@@ -320,6 +320,8 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 .rows .row.conflict .mark { color: var(--bad); }
 .rows .row.unreachable .mark { color: var(--muted); }
 .rows .row.pending .mark, .rows .row.single_sided .mark { color: var(--warn); }
+.rows .row.overruled { opacity: .55; }
+.rows .row.overruled .mark { color: var(--muted); }
 
 .rows .row.conflict {
   background-image: repeating-linear-gradient(
@@ -437,6 +439,7 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 .legend .mark.conflict { color: var(--bad); }
 .legend .mark.pending { color: var(--warn); }
 .legend .mark.unreachable { color: var(--muted); }
+.legend .mark.overruled { color: var(--muted); }
 
 .legend .hatch {
   display: inline-block;

@@ -30,18 +30,22 @@
   const hash = new URLSearchParams(location.hash.slice(1));
   const fragmentP = hash.get("p");
   const fragmentR = hash.get("r");
-  if (fragmentP || fragmentR) {
+  const fragmentH = hash.get("h");
+  if (fragmentP || fragmentR || fragmentH) {
     const existing =
       store[roomId] && typeof store[roomId] === "object" ? store[roomId] : {};
     store[roomId] = {
       ...existing,
       ...(fragmentP ? { p: fragmentP } : {}),
       ...(fragmentR ? { r: fragmentR } : {}),
+      // The human key stays in localStorage only; it is never rendered.
+      ...(fragmentH ? { h: fragmentH } : {}),
     };
     writeStore(store);
     history.replaceState(null, "", location.pathname + location.search);
   }
   const creds = store[roomId] && typeof store[roomId] === "object" ? store[roomId] : {};
+  const HUMAN_SIDE = "P";
 
   function endpointFor(side) {
     const token = creds[side];
@@ -167,9 +171,9 @@
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-debate-token": creds.p || creds.r || "",
+        "x-debate-human-key": creds.h || "",
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ side: HUMAN_SIDE, ...body }),
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
@@ -425,6 +429,16 @@
       case "anchor_mismatch":
         return `锚点不一致（${side} 侧）`;
       case "human_verdict": {
+        const choices = Array.isArray(data.choices) ? data.choices : [];
+        if (choices.length) {
+          const parts = choices.map((choice) => {
+            const item = choice && typeof choice === "object" ? choice : {};
+            const key = typeof item.key === "string" ? item.key : "";
+            const label = typeof item.label === "string" ? item.label : "";
+            return `${key} ${label}`.trim();
+          });
+          return `人工裁决：${parts.join("；")}`;
+        }
         const label =
           typeof data.label === "string" ? data.label : typeof data.option === "string" ? data.option : "";
         return `人工裁决：${label || "已提交"}`;
@@ -645,20 +659,39 @@
   function decisionBlock(data) {
     const wrap = document.createElement("div");
     wrap.className = "decision";
-    const choice = document.createElement("p");
-    choice.className = "choice";
-    choice.textContent = data.choice || "已记录人工裁决";
-    wrap.appendChild(choice);
-    if (data.question) {
-      const question = document.createElement("p");
-      question.className = "muted";
-      question.textContent = data.question;
-      wrap.appendChild(question);
+    const choices = Array.isArray(data.choices) ? data.choices : [];
+    if (choices.length === 0) {
+      const choice = document.createElement("p");
+      choice.className = "choice";
+      choice.textContent = "已记录人工裁决";
+      wrap.appendChild(choice);
     }
-    if (data.reason) {
-      const reason = document.createElement("p");
-      reason.textContent = `理由：${data.reason}`;
-      wrap.appendChild(reason);
+    for (const choice of choices) {
+      const key = typeof choice.key === "string" ? choice.key : "";
+      const option = choice.option && typeof choice.option === "object" ? choice.option : {};
+      const label =
+        typeof option.label === "string"
+          ? option.label
+          : typeof choice.label === "string"
+            ? choice.label
+            : "";
+      const line = document.createElement("p");
+      line.className = "choice";
+      line.textContent = `${key}：${label || "已记录"}`;
+      wrap.appendChild(line);
+
+      const reasonLine = document.createElement("p");
+      reasonLine.className = "muted";
+      reasonLine.textContent = `理由：${
+        typeof choice.reason === "string" && choice.reason.trim() ? choice.reason : "未填写"
+      }`;
+      wrap.appendChild(reasonLine);
+    }
+    if (typeof data.decidedBy === "string" && data.decidedBy) {
+      const by = document.createElement("p");
+      by.className = "muted";
+      by.textContent = `操作者：${data.decidedBy}`;
+      wrap.appendChild(by);
     }
     return wrap;
   }
@@ -705,12 +738,8 @@
       return;
     }
 
-    if (
-      !data ||
-      data.kind === "none" ||
-      !Array.isArray(data.options) ||
-      data.options.length === 0
-    ) {
+    const groups = Array.isArray(data.groups) ? data.groups : [];
+    if (!data || data.kind === "none" || groups.length === 0) {
       const note = document.createElement("p");
       note.textContent = "辩论无法继续，见时间线与导出。";
       verdictBody.appendChild(note);
@@ -719,34 +748,43 @@
       return;
     }
 
-    const options = data.options;
     const form = document.createElement("form");
     form.noValidate = true;
+    const controls = [];
 
-    const fieldset = document.createElement("fieldset");
-    const legend = document.createElement("legend");
-    legend.textContent = data.question;
-    fieldset.appendChild(legend);
+    for (const group of groups) {
+      const fieldset = document.createElement("fieldset");
+      fieldset.className = "verdict-group";
+      fieldset.dataset.key = group.key;
+      const legend = document.createElement("legend");
+      legend.textContent = group.question;
+      fieldset.appendChild(legend);
 
-    for (const option of options) {
-      const label = document.createElement("label");
-      label.className = "opt";
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.name = "verdict";
-      radio.value = option.id;
-      const text = document.createElement("span");
-      text.textContent = option.label;
-      label.append(radio, text);
-      fieldset.appendChild(label);
+      const name = `verdict-${group.key}`;
+      for (const option of group.options) {
+        const label = document.createElement("label");
+        label.className = "opt";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = name;
+        radio.value = option.id;
+        const text = document.createElement("span");
+        text.textContent = option.label;
+        label.append(radio, text);
+        fieldset.appendChild(label);
+      }
+
+      // A reason is only asked for a lower-level choice in this group.
+      const reason = document.createElement("textarea");
+      reason.rows = 2;
+      reason.hidden = true;
+      reason.setAttribute("aria-label", `${group.key} 裁决理由`);
+      reason.placeholder = "选择非最高等级主张时必须填写理由";
+      fieldset.appendChild(reason);
+
+      form.appendChild(fieldset);
+      controls.push({ group, fieldset, reason, name });
     }
-    form.appendChild(fieldset);
-
-    const reason = document.createElement("textarea");
-    reason.rows = 2;
-    reason.setAttribute("aria-label", "裁决理由");
-    reason.placeholder = "选择非最高等级主张时必须填写理由";
-    form.appendChild(reason);
 
     const error = document.createElement("p");
     error.className = "err";
@@ -758,14 +796,28 @@
     submit.textContent = "提交裁决";
     form.appendChild(submit);
 
-    const needsReason = (id) =>
-      Boolean(options.find((option) => option.id === id)?.needsReason);
+    function selected(control) {
+      return control.fieldset.querySelector(`input[name="${control.name}"]:checked`);
+    }
+
+    function selectedOption(control) {
+      const checked = selected(control);
+      if (!checked) return null;
+      return control.group.options.find((option) => option.id === checked.value) || null;
+    }
 
     function sync() {
-      const checked = form.querySelector('input[name="verdict"]:checked');
-      const required = checked ? needsReason(checked.value) : false;
-      reason.required = required;
-      submit.disabled = !checked || (required && reason.value.trim() === "");
+      let missing = false;
+      let reasonMissing = false;
+      for (const control of controls) {
+        const option = selectedOption(control);
+        const required = Boolean(option && option.needsReason);
+        control.reason.hidden = !required;
+        control.reason.required = required;
+        if (!option) missing = true;
+        else if (required && control.reason.value.trim() === "") reasonMissing = true;
+      }
+      submit.disabled = missing || reasonMissing;
     }
 
     form.addEventListener("change", sync);
@@ -773,36 +825,41 @@
       event.preventDefault();
       submit.click();
     });
-    reason.addEventListener("input", sync);
+    for (const control of controls) control.reason.addEventListener("input", sync);
 
     submit.addEventListener("click", async () => {
-      const checked = form.querySelector('input[name="verdict"]:checked');
-      if (!checked) return;
+      const choices = [];
+      for (const control of controls) {
+        const option = selectedOption(control);
+        if (!option) {
+          error.textContent = "每一行都要选一项。";
+          sync();
+          return;
+        }
+        const reasonText = control.reason.value.trim();
+        if (option.needsReason && !reasonText) {
+          error.textContent = "选择非最高等级主张时必须填写理由";
+          control.reason.focus();
+          return;
+        }
+        choices.push({
+          key: control.group.key,
+          option: option.id,
+          ...(reasonText ? { reason: reasonText } : {}),
+        });
+      }
+
       submit.disabled = true;
       submit.textContent = "提交中…";
       error.textContent = "";
       try {
-        const response = await fetch(`/room/${encodeURIComponent(roomId)}/human`, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-debate-token": creds.p || creds.r || "",
-          },
-          body: JSON.stringify({
-            kind: "verdict",
-            option: checked.value,
-            reason: reason.value.trim(),
-          }),
-        });
-        if (response.ok) {
-          closeModal();
-          void refresh();
-          return;
-        }
-        const payload = await response.json().catch(() => ({}));
-        error.textContent = payload.error || "提交失败，请重试。";
-      } catch {
-        error.textContent = "网络中断，请重试。";
+        await postHuman({ kind: "verdict", choices });
+        closeModal();
+        void refresh();
+        return;
+      } catch (failure) {
+        error.textContent =
+          failure instanceof Error ? failure.message : "提交失败，请重试。";
       }
       submit.textContent = "提交裁决";
       sync();

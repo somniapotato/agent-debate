@@ -1,11 +1,15 @@
 import type { Database } from "better-sqlite3";
-import type { VerdictOption } from "../domain/verdict.js";
+import type { VerdictGroup, VerdictOption } from "../domain/verdict.js";
+
+export interface VerdictChoice {
+  key: string;
+  option: VerdictOption;
+  reason: string | null;
+}
 
 export interface DecidedVerdict {
-  question: string;
-  options: VerdictOption[];
-  choice: VerdictOption | null;
-  reason: string | null;
+  groups: VerdictGroup[];
+  choices: VerdictChoice[];
   decidedBy: string | null;
 }
 
@@ -14,14 +18,13 @@ export function saveVerdict(
   roomId: string,
   input: {
     kind: string;
-    question: string;
-    options: VerdictOption[];
-    choice: VerdictOption;
-    reason: string | null;
+    groups: VerdictGroup[];
+    choices: VerdictChoice[];
     actor: string;
     now?: number;
   },
 ): void {
+  const question = input.groups.map((group) => group.question).join("；");
   db.prepare(
     `insert into verdicts (room_id, kind, question, options_json, decided_by, decided_at)
      values (?, ?, ?, ?, ?, ?)
@@ -34,8 +37,8 @@ export function saveVerdict(
   ).run(
     roomId,
     input.kind,
-    input.question,
-    JSON.stringify({ options: input.options, choice: input.choice, reason: input.reason }),
+    question,
+    JSON.stringify({ groups: input.groups, choices: input.choices }),
     input.actor,
     input.now ?? Date.now(),
   );
@@ -43,11 +46,11 @@ export function saveVerdict(
 
 export function latestVerdict(db: Database, roomId: string): DecidedVerdict | null {
   const row = db
-    .prepare("select question, options_json, decided_by from verdicts where room_id = ?")
-    .get(roomId) as { question: string; options_json: string; decided_by: string | null } | undefined;
+    .prepare("select options_json, decided_by from verdicts where room_id = ?")
+    .get(roomId) as { options_json: string; decided_by: string | null } | undefined;
   if (!row) return null;
 
-  let parsed: { options?: VerdictOption[]; choice?: VerdictOption | null; reason?: string | null };
+  let parsed: { groups?: VerdictGroup[]; choices?: VerdictChoice[] };
   try {
     parsed = JSON.parse(row.options_json) as typeof parsed;
   } catch {
@@ -55,10 +58,8 @@ export function latestVerdict(db: Database, roomId: string): DecidedVerdict | nu
   }
 
   return {
-    question: row.question,
-    options: parsed.options ?? [],
-    choice: parsed.choice ?? null,
-    reason: parsed.reason ?? null,
+    groups: parsed.groups ?? [],
+    choices: parsed.choices ?? [],
     decidedBy: row.decided_by,
   };
 }

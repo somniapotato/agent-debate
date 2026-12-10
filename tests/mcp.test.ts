@@ -77,7 +77,7 @@ describe("mcp text", () => {
     expect(text).toContain("E1 · repro · 录屏 00:12 — 点击提交后页面无任何变化");
     expect(text).toContain("E2 · doc · PRD §3.2 · L1 — 表单提交须在 1s 内给出可见反馈");
     expect(text).toContain("E3 · repro · 录屏 00:13 — 点击提交后 1s 内出现 loading（对方本轮新增）");
-    expect(text).toContain("C1 ← F1 N1");
+    expect(text).toContain("C1 是 bug ← F1 N1");
     expect(text).toContain("对账：fact_gap");
     expect(text).toContain("F1 [conflict]");
     expect(text).toContain("N1 [agree]");
@@ -109,6 +109,62 @@ describe("mcp text", () => {
       "发起方方向提示（不参与对账）：怀疑是缓存未刷新",
     );
     expect(renderBrief(db, created.room.id, "R")).not.toContain("怀疑是缓存未刷新");
+  });
+
+  it("reports contradictory conclusions with both C texts and the reason", () => {
+    submitCard(db, roomId, "P", {
+      evidence: [{ ref: "e1", type: "repro", locator: "录屏", content: "点击无提示" }],
+      rows: [
+        { kind: "F", key: "F1", text: "点击无提示", evidenceRefs: ["e1"] },
+        { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
+      ],
+    });
+    const r = submitCard(db, roomId, "R", {
+      evidence: [{ ref: "e1", type: "repro", locator: "录屏", content: "点击无提示" }],
+      rows: [
+        { kind: "F", key: "F1", text: "点击无提示", evidenceRefs: ["e1"] },
+        { kind: "C", key: "C1", text: "不是 bug", derives: ["F1"] },
+      ],
+    });
+
+    expect(r.outcome).toMatchObject({
+      kind: "bad_derivation",
+      reason: "contradictory_conclusions",
+    });
+
+    const status = renderStatusText(db, roomId, "P");
+    expect(status).toContain("C1 是 bug ← F1");
+    expect(status).toContain("C1 不是 bug ← F1");
+
+    const text = renderOutcome(db, roomId, "P", r.outcome, r.evidenceMap);
+    expect(text).toContain("你方结论：C1 是 bug");
+    expect(text).toContain("对方结论：C1 不是 bug");
+  });
+
+  it("rejects a partial version anchor with the Chinese anchor error", async () => {
+    const server = buildMcpServer({ db, config, roomId, side: "P" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: "test", version: "0.0.0" });
+    await client.connect(clientTransport);
+    try {
+      const result = await client.callTool({
+        name: "debate_post",
+        arguments: {
+          rows: [{ kind: "F", key: "F1", text: "点击无提示", evidenceRefs: ["e1"] }],
+          evidence: [{ ref: "e1", type: "repro", locator: "录屏", content: "点击无变化" }],
+          anchor: { repo: "r" },
+        },
+      });
+      expect(result.isError).toBe(true);
+      const content = result.content as Array<{ type: string; text?: string }>;
+      expect(content[0]?.text).toBe(
+        "必须声明版本锚点（仓库、分支、commit、环境），否则无法确认双方在讨论同一个版本。",
+      );
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 
   it("rejects a submission without a version anchor", async () => {

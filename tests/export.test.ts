@@ -6,8 +6,8 @@ import { submitCard } from "../src/domain/turn.js";
 import { exportMarkdown } from "../src/domain/export.js";
 import { appendEvent } from "../src/db/events.js";
 import { latestCards, latestEvidence } from "../src/db/cards.js";
-import { buildNormOptions } from "../src/domain/verdict.js";
-import { saveVerdict } from "../src/db/verdicts.js";
+import { buildNormGroups } from "../src/domain/verdict.js";
+import { saveVerdict, type VerdictChoice } from "../src/db/verdicts.js";
 
 const anchor = { repo: "web-x", branch: "feat/login", commit: "3f2a1c", env: "staging" };
 let db: Database;
@@ -21,46 +21,55 @@ beforeEach(() => {
   joinRoom(db, roomId, created.tokens.R);
 });
 
-function normGapDecision() {
+function normGapDecision(): VerdictChoice[] {
   submitCard(db, roomId, "P", {
     evidence: [
       { ref: "d1", type: "doc", locator: "PRD §3.2", content: "无反馈点击算 bug", level: "L1" },
+      { ref: "d2", type: "doc", locator: "团队约定", content: "无反馈也算完成", level: "L4" },
     ],
     rows: [
       { kind: "N", key: "N1", text: "无反馈点击算 bug", evidenceRefs: ["d1"], level: "L1" },
+      { kind: "N", key: "N2", text: "无反馈也算完成", evidenceRefs: ["d2"], level: "L4" },
     ],
   });
   submitCard(db, roomId, "R", {
     evidence: [
       { ref: "d1", type: "doc", locator: "技术方案 §5", content: "无反馈点击不算 bug", level: "L2" },
+      { ref: "d2", type: "doc", locator: "团队规范", content: "失败必须提示", level: "L3" },
     ],
     rows: [
       { kind: "N", key: "N1", text: "无反馈点击不算 bug", evidenceRefs: ["d1"], level: "L2" },
+      { kind: "N", key: "N2", text: "失败必须提示", evidenceRefs: ["d2"], level: "L3" },
     ],
   });
 
-  const { question, options } = buildNormOptions(
-    ["N1"],
+  const { groups } = buildNormGroups(
+    ["N1", "N2"],
     latestCards(db, roomId),
     latestEvidence(db, roomId),
   );
-  const choice = options.find((option) => option.id === "R:N1")!;
-  saveVerdict(db, roomId, {
-    kind: "norm_gap",
-    question,
-    options,
-    choice,
-    reason: "L2 方案覆盖了重试场景",
-    actor: "human:P",
-  });
+  const n1 = groups[0]!.options.find((option) => option.id === "P:N1")!;
+  const n2 = groups[1]!.options.find((option) => option.id === "P:N2")!;
+  const choices: VerdictChoice[] = [
+    { key: "N1", option: n1, reason: null },
+    { key: "N2", option: n2, reason: "L4 与团队规范冲突，但当前业务以团队约定为准" },
+  ];
+  saveVerdict(db, roomId, { kind: "norm_gap", groups, choices, actor: "human:P" });
   appendEvent(
     db,
     roomId,
     "human_verdict",
-    { option: choice.id, label: choice.label, reason: "L2 方案覆盖了重试场景" },
+    {
+      choices: choices.map((choice) => ({
+        key: choice.key,
+        option: choice.option.id,
+        label: choice.option.label,
+        reason: choice.reason,
+      })),
+    },
     "human:P",
   );
-  return choice;
+  return choices;
 }
 
 describe("export", () => {
@@ -93,15 +102,30 @@ describe("export", () => {
     expect(md).not.toContain("· card_posted ·");
   });
 
-  it("records the human decision with its label, reason and operator", () => {
-    const choice = normGapDecision();
+  it("lists every human decision with its key, label, reason and operator", () => {
+    const choices = normGapDecision();
     const md = exportMarkdown(db, roomId);
 
     expect(md).toContain("## 人工裁决");
-    expect(md).toContain(`- 选择：${choice.label}`);
-    expect(md).toContain("L2 方案覆盖了重试场景");
+    for (const choice of choices) {
+      expect(md).toContain(`- ${choice.key}：${choice.option.label}`);
+    }
+    expect(md).toContain("L4 与团队规范冲突，但当前业务以团队约定为准");
+    expect(md).toContain("理由：未填写");
     expect(md).toContain("人工（P 侧）");
     expect(md).toContain("人工裁决：");
+  });
+
+  it("marks the chosen row as adopted and the other side's row as rejected", () => {
+    normGapDecision();
+    const md = exportMarkdown(db, roomId);
+
+    expect(md).toMatch(/N1 无反馈点击算 bug \[[^\]]+\]（已采纳）/);
+    expect(md).toMatch(/N1 无反馈点击不算 bug \[[^\]]+\]（未采纳）/);
+    expect(md).toMatch(/N2 无反馈也算完成 \[[^\]]+\]（已采纳）/);
+    expect(md).toMatch(/N2 失败必须提示 \[[^\]]+\]（未采纳）/);
+    expect((md.match(/（已采纳）/g) ?? []).length).toBe(2);
+    expect((md.match(/（未采纳）/g) ?? []).length).toBe(2);
   });
 
   it("marks a side substituted by a human", () => {

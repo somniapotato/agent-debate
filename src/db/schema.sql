@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS events (
   PRIMARY KEY (room_id, seq)
 );
 
+CREATE TABLE IF NOT EXISTS human_keys (
+  room_id  TEXT PRIMARY KEY,
+  key_hash TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS verdicts (
   room_id     TEXT PRIMARY KEY,
   kind        TEXT NOT NULL,

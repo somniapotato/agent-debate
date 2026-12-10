@@ -2,6 +2,7 @@ import type { EvidenceRecord, Room, Side, StoredRow } from "../domain/types.js";
 
 const MARK: Record<string, string> = {
   agree: "■", conflict: "▲", unreachable: "!", single_sided: "○", pending: "○",
+  overruled: "—",
 };
 
 const FALLBACK_MARK = "○";
@@ -39,6 +40,9 @@ export function Board(props: {
   cards: Record<Side, StoredRow[]>;
   evidence: Map<string, EvidenceRecord>;
   status: Record<string, string>;
+  // Per-side overrides for a human decision: `agree` on the adopted row and
+  // `overruled` on the other side's row for the same key.
+  rowStatus?: Record<string, string>;
   presence: Record<Side, boolean>;
 }) {
   const sides: Side[] = ["P", "R"];
@@ -84,7 +88,10 @@ export function Board(props: {
               {order.map((key) => {
                 const row = rows.get(key);
                 if (!row) return <li class="row empty" aria-hidden="true" />;
-                const st = props.status[`${row.kind}:${row.key}`] ?? "pending";
+                const st =
+                  props.rowStatus?.[`${side}:${row.kind}:${row.key}`] ??
+                  props.status[`${row.kind}:${row.key}`] ??
+                  "pending";
                 return (
                   <li class={`row ${st}`} data-key={row.key} data-status={st}>
                     <span class="mark">{MARK[st] ?? FALLBACK_MARK}</span>

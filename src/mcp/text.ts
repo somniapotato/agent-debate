@@ -63,11 +63,29 @@ export function renderOutcome(
       return "版本锚点不一致，这不是同一道题。请先对齐仓库、分支、commit 与环境。";
     case "invalid":
       return ["卡片被拒绝：", ...outcome.errors, "请修正后重新 debate_post。"].join("\n");
-    case "bad_derivation":
+    case "bad_derivation": {
+      const keys = outcome.keys.join("、");
+      if (outcome.reason === "contradictory_conclusions") {
+        const opponent: Side = side === "P" ? "R" : "P";
+        const cards = latestCards(db, roomId);
+        const conclusions = (target: Side): string => {
+          const rows = cards[target].filter((row) => row.kind === "C");
+          return rows.length
+            ? rows.map((row) => `${row.key} ${row.text}`).join("；")
+            : "（无结论行）";
+        };
+        return [
+          `双方结论互相矛盾：${keys}`,
+          `你方结论：${conclusions(side)}`,
+          `对方结论：${conclusions(opponent)}`,
+          "同一组已确认的事实与规范不应推出相反结论。请核对推导过程，或引用依据改正立场。",
+        ].join("\n");
+      }
       return [
-        `结论行无法由已确认的事实与规范推出：${outcome.keys.join("、")}`,
-        "请重写结论行，或补上缺失的 F/N 行。",
+        `结论行无法由已确认的事实与规范推出：${keys}`,
+        "请检查 derives 指向的行：必须存在、双方都已提交，且不能是结论行。补齐后重写 C 行。",
       ].join("\n");
+    }
     case "single_sided":
       return [
         `以下行只有一方提交：${outcome.keys.join("、")}`,
@@ -100,7 +118,8 @@ export function renderStatusText(db: Database, roomId: string, side: Side): stri
     lines.push(`${s} 的卡片：`);
     for (const row of cards[s]) {
       if (row.kind === "C") {
-        lines.push(`  ${row.key} ← ${row.derives.join(" ")}`);
+        const derives = row.derives.length ? ` ← ${row.derives.join(" ")}` : "";
+        lines.push(`  ${row.key} ${row.text}${derives}`);
         continue;
       }
       lines.push(`  ${row.key} ${row.text}`);

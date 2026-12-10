@@ -31,10 +31,13 @@ function mapRoom(r: Record<string, unknown>): Room {
 export function createRoom(
   db: Database,
   input: CreateRoomInput,
-): { room: Room; tokens: Record<Side, string> } {
+): { room: Room; tokens: Record<Side, string>; humanKey: string } {
   const now = input.now ?? Date.now();
   const id = `room_${randomUUID().slice(0, 8)}`;
   const tokens = { P: newToken(), R: newToken() } as Record<Side, string>;
+  // The human key is a third credential: it authorizes the browser's human
+  // actions and is never minted into an MCP endpoint.
+  const humanKey = newToken();
 
   const tx = db.transaction(() => {
     db.prepare(
@@ -47,11 +50,15 @@ export function createRoom(
         "insert into sides (room_id, side, token_hash, cursor_seq) values (?, ?, ?, 0)",
       ).run(id, side, hashToken(tokens[side]));
     }
+    db.prepare("insert into human_keys (room_id, key_hash) values (?, ?)").run(
+      id,
+      hashToken(humanKey),
+    );
     appendEvent(db, id, "room_created", { topic: input.topic, anchor: input.anchor }, "system", now);
   });
   tx();
 
-  return { room: getRoom(db, id)!, tokens };
+  return { room: getRoom(db, id)!, tokens, humanKey };
 }
 
 export function getRoom(db: Database, id: string): Room | null {
@@ -64,6 +71,14 @@ export function resolveToken(db: Database, roomId: string, token: string): Side 
     .prepare("select side from sides where room_id = ? and token_hash = ?")
     .get(roomId, hashToken(token)) as { side: Side } | undefined;
   return r?.side ?? null;
+}
+
+export function resolveHumanKey(db: Database, roomId: string, key: string): boolean {
+  if (!key) return false;
+  const row = db
+    .prepare("select 1 as ok from human_keys where room_id = ? and key_hash = ?")
+    .get(roomId, hashToken(key)) as { ok: number } | undefined;
+  return row?.ok === 1;
 }
 
 export function joinRoom(db: Database, roomId: string, token: string): { room: Room; side: Side } | null {

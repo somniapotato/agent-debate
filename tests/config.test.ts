@@ -21,6 +21,10 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ PORT: "abc" })).toThrow(/PORT/);
   });
 
+  it("requires PORT to be an integer", () => {
+    expect(() => loadConfig({ PORT: "8787.5" })).toThrow(/PORT/);
+  });
+
   it("rejects a port outside 1..65535", () => {
     expect(() => loadConfig({ PORT: "0" })).toThrow(/PORT/);
     expect(() => loadConfig({ PORT: "70000" })).toThrow(/PORT/);
@@ -41,5 +45,10 @@ describe("loadConfig", () => {
   it("rejects a non-numeric wait timeout and an empty DB path", () => {
     expect(() => loadConfig({ WAIT_TIMEOUT_MS: "abc" })).toThrow(/WAIT_TIMEOUT_MS/);
     expect(() => loadConfig({ DB_PATH: "  " })).toThrow(/DB_PATH/);
+  });
+
+  it("rejects an empty or whitespace BASE_URL", () => {
+    expect(() => loadConfig({ BASE_URL: "" })).toThrow(/BASE_URL/);
+    expect(() => loadConfig({ BASE_URL: "   " })).toThrow(/BASE_URL/);
   });
 });

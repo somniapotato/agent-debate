@@ -50,6 +50,31 @@ function makeNormGapRoom() {
   return created;
 }
 
+function makeTwoKeyNormGapRoom() {
+  const created = makeJoinedRoom();
+  submitCard(db, created.room.id, "P", {
+    evidence: [
+      { ref: "d1", type: "doc", locator: "规范 A", content: "无反馈点击算 bug", level: "L1" },
+      { ref: "d2", type: "doc", locator: "团队约定 A", content: "失败必须提示", level: "L2" },
+    ],
+    rows: [
+      { kind: "N", key: "N1", text: "无反馈点击算 bug", evidenceRefs: ["d1"], level: "L1" },
+      { kind: "N", key: "N2", text: "失败必须提示", evidenceRefs: ["d2"], level: "L2" },
+    ],
+  });
+  submitCard(db, created.room.id, "R", {
+    evidence: [
+      { ref: "d1", type: "doc", locator: "规范 B", content: "无反馈点击不算 bug", level: "L2" },
+      { ref: "d2", type: "doc", locator: "团队约定 B", content: "失败可静默重试", level: "L4" },
+    ],
+    rows: [
+      { kind: "N", key: "N1", text: "无反馈点击不算 bug", evidenceRefs: ["d1"], level: "L2" },
+      { kind: "N", key: "N2", text: "失败可静默重试", evidenceRefs: ["d2"], level: "L4" },
+    ],
+  });
+  return created;
+}
+
 function makeFactGapRoom() {
   // maxRounds = 1：R 提交后本轮即到上限，fact_gap 房间转入 needs_human。
   const created = makeJoinedRoom(1);
@@ -67,12 +92,12 @@ function makeFactGapRoom() {
 async function postHuman(
   app: ReturnType<typeof makeApp>,
   roomId: string,
-  token: string,
+  humanKey: string,
   body: unknown,
 ) {
   return app.request(`/room/${roomId}/human`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-debate-token": token },
+    headers: { "content-type": "application/json", "x-debate-human-key": humanKey },
     body: JSON.stringify(body),
   });
 }
@@ -86,18 +111,29 @@ describe("expiry", () => {
 });
 
 describe("human routes", () => {
-  it("rejects human actions without a room token", async () => {
+  it("rejects human actions without the human key", async () => {
     const { room } = makeJoinedRoom();
     const app = makeApp();
     const res = await app.request(`/room/${room.id}/human`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "freeze" }),
+      body: JSON.stringify({ kind: "freeze", side: "P" }),
     });
     expect(res.status).toBe(401);
   });
 
-  it("builds verdict options from the conflicting N rows, not all docs", async () => {
+  it("rejects an agent token on the human endpoint", async () => {
+    const { room, tokens } = makeJoinedRoom();
+    const app = makeApp();
+    const res = await app.request(`/room/${room.id}/human`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-debate-token": tokens.P },
+      body: JSON.stringify({ kind: "freeze", side: "P" }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("builds one verdict group per disputed norm key from that key's rows", async () => {
     const { room } = makeNormGapRoom();
     const app = makeApp();
     const res = await app.request(`/room/${room.id}/verdict`);
@@ -105,144 +141,260 @@ describe("human routes", () => {
     const data = (await res.json()) as {
       kind: string;
       question: string;
-      options: Array<{
-        id: string;
-        rowKey: string;
-        label: string;
-        level: string;
-        needsReason: boolean;
+      groups: Array<{
+        key: string;
+        question: string;
+        options: Array<{
+          id: string;
+          rowKey: string;
+          label: string;
+          level: string;
+          needsReason: boolean;
+        }>;
       }>;
     };
     expect(data.kind).toBe("norm_gap");
-    expect(data.question).toBe("N1 应采用哪一份主张？");
-    expect(data.options.map((option) => option.id)).toEqual(["P:N1", "R:N1"]);
-    expect(data.options.map((option) => option.level)).toEqual(["L1", "L2"]);
-    expect(data.options[0]!.label).toContain("无反馈点击算 bug（L1 PRD · 规范 A）");
-    expect(data.options[1]!.label).toContain("无反馈点击不算 bug（L2 技术方案 · 规范 B）");
-    expect(data.options[0]!.needsReason).toBe(false);
-    expect(data.options[1]!.needsReason).toBe(true);
+    expect(data.groups.map((group) => group.key)).toEqual(["N1"]);
+    expect(data.groups[0]!.question).toBe("N1 应采用哪一份主张？");
+    expect(data.groups[0]!.options.map((option) => option.id)).toEqual(["P:N1", "R:N1"]);
+    expect(data.groups[0]!.options.map((option) => option.level)).toEqual(["L1", "L2"]);
+    expect(data.groups[0]!.options[0]!.label).toContain("无反馈点击算 bug（L1 PRD · 规范 A）");
+    expect(data.groups[0]!.options[1]!.label).toContain(
+      "无反馈点击不算 bug（L2 技术方案 · 规范 B）",
+    );
+    expect(data.groups[0]!.options[0]!.needsReason).toBe(false);
+    expect(data.groups[0]!.options[1]!.needsReason).toBe(true);
+  });
+
+  it("requires exactly one choice for every undecided key", async () => {
+    const { room, humanKey } = makeTwoKeyNormGapRoom();
+    expect(getRoom(db, room.id)?.state).toBe("needs_human");
+    const app = makeApp();
+
+    const partial = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [{ key: "N1", option: "P:N1" }],
+    });
+    expect(partial.status).toBe(400);
+    expect(await partial.json()).toEqual({ error: "每个未定的规范行都要选一项" });
+    expect(getRoom(db, room.id)?.state).toBe("needs_human");
+    expect(latestVerdict(db, room.id)).toBeNull();
+
+    const extra = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [
+        { key: "N1", option: "P:N1" },
+        { key: "N2", option: "P:N2" },
+        { key: "N3", option: "P:N3" },
+      ],
+    });
+    expect(extra.status).toBe(400);
+
+    const duplicate = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [
+        { key: "N1", option: "P:N1" },
+        { key: "N1", option: "R:N1" },
+      ],
+    });
+    expect(duplicate.status).toBe(400);
+
+    const accepted = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [
+        { key: "N1", option: "P:N1" },
+        { key: "N2", option: "P:N2" },
+      ],
+    });
+    expect(accepted.status).toBe(200);
+    expect(getRoom(db, room.id)?.state).toBe("agreed");
   });
 
   it("accepts the highest-level option without a reason and persists the decision", async () => {
-    const { room, tokens } = makeNormGapRoom();
+    const { room, humanKey } = makeNormGapRoom();
     expect(getRoom(db, room.id)?.state).toBe("needs_human");
     const app = makeApp();
-    const res = await postHuman(app, room.id, tokens.P, { kind: "verdict", option: "P:N1" });
+    const res = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [{ key: "N1", option: "P:N1" }],
+    });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       ok: true,
-      choice: "无反馈点击算 bug（L1 PRD · 规范 A）",
+      choices: [{ key: "N1", label: "无反馈点击算 bug（L1 PRD · 规范 A）", reason: null }],
     });
     expect(getRoom(db, room.id)?.state).toBe("agreed");
 
     const verdict = latestVerdict(db, room.id);
-    expect(verdict?.question).toBe("N1 应采用哪一份主张？");
-    expect(verdict?.options.map((option) => option.id)).toEqual(["P:N1", "R:N1"]);
-    expect(verdict?.choice?.id).toBe("P:N1");
+    expect(verdict?.groups.map((group) => group.key)).toEqual(["N1"]);
+    expect(verdict?.choices.map((choice) => choice.option.id)).toEqual(["P:N1"]);
     expect(verdict?.decidedBy).toBe("human:P");
 
     const decided = await app.request(`/room/${room.id}/verdict`);
-    expect(await decided.json()).toEqual({
-      kind: "decided",
-      question: "N1 应采用哪一份主张？",
-      choice: "无反馈点击算 bug（L1 PRD · 规范 A）",
-      reason: null,
-    });
+    const payload = (await decided.json()) as {
+      kind: string;
+      groups: Array<{ key: string }>;
+      choices: Array<{ key: string; option: { id: string; label: string }; reason: string | null }>;
+      decidedBy: string;
+    };
+    expect(payload.kind).toBe("decided");
+    expect(payload.groups.map((group) => group.key)).toEqual(["N1"]);
+    expect(payload.choices[0]!.option.id).toBe("P:N1");
+    expect(payload.choices[0]!.reason).toBeNull();
+    expect(payload.decidedBy).toBe("human:P");
   });
 
-  it("paints every row as agreed after a human decision", async () => {
-    const { room, tokens } = makeNormGapRoom();
+  it("paints only the decided rows and leaves an unrelated single-sided row alone", async () => {
+    const { room, humanKey } = makeNormGapRoom();
     const app = makeApp();
-    expect((await postHuman(app, room.id, tokens.P, { kind: "verdict", option: "P:N1" })).status).toBe(
-      200,
-    );
+    const decided = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [{ key: "N1", option: "P:N1" }],
+    });
+    expect(decided.status).toBe(200);
 
     const board = await app.request(`/room/${room.id}/board`);
     const html = await board.text();
-    expect(html).toContain('data-status="agree"');
-    expect(html).not.toContain('data-status="conflict"');
+    // The adopted row agrees; the other side's row for the same key is overruled.
+    expect(html).toContain('data-key="N1" data-status="agree"');
+    expect(html).toContain('data-key="N1" data-status="overruled"');
+    // N2 was never part of the dispute and keeps its reconcile status.
+    expect(html).toContain('data-key="N2" data-status="single_sided"');
+    expect(html).not.toContain('data-key="N2" data-status="agree"');
   });
 
   it("requires a reason for a lower-level option", async () => {
-    const { room, tokens } = makeNormGapRoom();
+    const { room, humanKey } = makeNormGapRoom();
     const app = makeApp();
-    const rejected = await postHuman(app, room.id, tokens.P, {
+    const rejected = await postHuman(app, room.id, humanKey, {
       kind: "verdict",
-      option: "R:N1",
+      side: "P",
+      choices: [{ key: "N1", option: "R:N1" }],
     });
     expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({ error: "选择非最高等级主张时必须填写理由" });
     expect(getRoom(db, room.id)?.state).toBe("needs_human");
     expect(latestVerdict(db, room.id)).toBeNull();
 
-    const accepted = await postHuman(app, room.id, tokens.R, {
+    const accepted = await postHuman(app, room.id, humanKey, {
       kind: "verdict",
-      option: "R:N1",
-      reason: "L2 规范更贴近当前业务约定",
+      side: "R",
+      choices: [{ key: "N1", option: "R:N1", reason: "L2 规范更贴近当前业务约定" }],
     });
     expect(accepted.status).toBe(200);
     expect(getRoom(db, room.id)?.state).toBe("agreed");
 
     const verdict = latestVerdict(db, room.id);
-    expect(verdict?.choice?.id).toBe("R:N1");
-    expect(verdict?.reason).toBe("L2 规范更贴近当前业务约定");
+    expect(verdict?.choices[0]!.option.id).toBe("R:N1");
+    expect(verdict?.choices[0]!.reason).toBe("L2 规范更贴近当前业务约定");
+    expect(verdict?.decidedBy).toBe("human:R");
+  });
+
+  it("rejects a choice whose option belongs to another key", async () => {
+    const { room, humanKey } = makeTwoKeyNormGapRoom();
+    const app = makeApp();
+    const res = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [
+        { key: "N1", option: "P:N2" },
+        { key: "N2", option: "P:N2" },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "选项不属于该行" });
+  });
+
+  it("rejects a non-string reason as a bad request", async () => {
+    const { room, humanKey } = makeNormGapRoom();
+    const app = makeApp();
+    const res = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [{ key: "N1", option: "R:N1", reason: 42 }],
+    });
+    expect(res.status).toBe(400);
+    expect(getRoom(db, room.id)?.state).toBe("needs_human");
+  });
+
+  it("rejects a body without a valid side", async () => {
+    const { room, humanKey } = makeJoinedRoom();
+    const app = makeApp();
+    const res = await postHuman(app, room.id, humanKey, { kind: "freeze" });
+    expect(res.status).toBe(400);
   });
 
   it("rejects verdicts on a fact_gap room", async () => {
-    const { room, tokens } = makeFactGapRoom();
+    const { room, humanKey } = makeFactGapRoom();
     expect(getRoom(db, room.id)?.state).toBe("needs_human");
     const app = makeApp();
-    const res = await postHuman(app, room.id, tokens.P, { kind: "verdict", option: "E1" });
+    const res = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [{ key: "F1", option: "E1" }],
+    });
     expect(res.status).toBe(400);
   });
 
   it("rejects verdicts on an already agreed room", async () => {
-    const { room, tokens } = makeNormGapRoom();
+    const { room, humanKey } = makeNormGapRoom();
     db.prepare("update rooms set state = 'agreed', current_turn = null where id = ?").run(room.id);
     const app = makeApp();
-    const res = await postHuman(app, room.id, tokens.P, { kind: "verdict", option: "E1" });
+    const res = await postHuman(app, room.id, humanKey, {
+      kind: "verdict",
+      side: "P",
+      choices: [{ key: "N1", option: "P:N1" }],
+    });
     expect(res.status).toBe(409);
   });
 
   it("rejects freeze on an abandoned room", async () => {
-    const { room, tokens } = makeJoinedRoom();
+    const { room, humanKey } = makeJoinedRoom();
     db.prepare("update rooms set state = 'abandoned', current_turn = null where id = ?").run(room.id);
     const app = makeApp();
-    const res = await postHuman(app, room.id, tokens.P, { kind: "freeze" });
+    const res = await postHuman(app, room.id, humanKey, { kind: "freeze", side: "P" });
     expect(res.status).toBe(409);
   });
 
   it("rejects malformed JSON bodies", async () => {
-    const { room, tokens } = makeJoinedRoom();
+    const { room, humanKey } = makeJoinedRoom();
     const app = makeApp();
     const res = await app.request(`/room/${room.id}/human`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-debate-token": tokens.P },
+      headers: { "content-type": "application/json", "x-debate-human-key": humanKey },
       body: "{",
     });
     expect(res.status).toBe(400);
   });
 
   it("rejects substitute with an invalid side", async () => {
-    const { room, tokens } = makeJoinedRoom();
+    const { room, humanKey } = makeJoinedRoom();
     const app = makeApp();
-    const res = await postHuman(app, room.id, tokens.P, { kind: "substitute", side: "X" });
+    const res = await postHuman(app, room.id, humanKey, { kind: "substitute", side: "X" });
     expect(res.status).toBe(400);
   });
 
-  it("only lets a token substitute its own side", async () => {
-    const { room, tokens } = makeJoinedRoom();
+  it("lets the human key act for either side and records the acting side", async () => {
+    const { room, humanKey } = makeJoinedRoom();
     const app = makeApp();
 
-    const other = await postHuman(app, room.id, tokens.P, { kind: "substitute", side: "R" });
-    expect(other.status).toBe(403);
-    expect(await other.json()).toEqual({ error: "只能代答自己这一侧" });
-
-    const own = await postHuman(app, room.id, tokens.P, { kind: "substitute", side: "P" });
-    expect(own.status).toBe(200);
+    const pSide = await postHuman(app, room.id, humanKey, { kind: "substitute", side: "P" });
+    expect(pSide.status).toBe(200);
+    const rSide = await postHuman(app, room.id, humanKey, { kind: "substitute", side: "R" });
+    expect(rSide.status).toBe(200);
 
     const events = db
       .prepare("select payload_json from events where room_id = ? and type = 'human_substituted'")
       .all(room.id) as Array<{ payload_json: string }>;
-    expect(events.map((event) => JSON.parse(event.payload_json))).toEqual([{ side: "P" }]);
+    expect(events.map((event) => JSON.parse(event.payload_json))).toEqual([
+      { side: "P" },
+      { side: "R" },
+    ]);
   });
 });

@@ -32,13 +32,18 @@ const evidenceSchema = z.object({
   level: z.enum(["L1", "L2", "L3", "L4", "L5"]).optional(),
 });
 
+// Every field is optional at the schema level so a partial anchor reaches
+// hasAnchor and gets the actionable Chinese error instead of a zod type error.
 const anchorSchema = z.object({
-  repo: z.string(),
-  branch: z.string(),
-  commit: z.string(),
-  env: z.string(),
+  repo: z.string().optional(),
+  branch: z.string().optional(),
+  commit: z.string().optional(),
+  env: z.string().optional(),
   client: z.string().optional(),
 });
+
+type AnchorInput = z.infer<typeof anchorSchema>;
+type CompleteAnchor = { repo: string; branch: string; commit: string; env: string; client?: string };
 
 // 这些结果要求 agent 采取行动，应标记为工具错误。
 const ACTIONABLE_OUTCOMES = new Set(["invalid", "bad_derivation", "different_question"]);
@@ -46,7 +51,7 @@ const ACTIONABLE_OUTCOMES = new Set(["invalid", "bad_derivation", "different_que
 const MISSING_ANCHOR_TEXT =
   "必须声明版本锚点（仓库、分支、commit、环境），否则无法确认双方在讨论同一个版本。";
 
-function hasAnchor(anchor: z.infer<typeof anchorSchema> | undefined): boolean {
+function hasAnchor(anchor: AnchorInput | undefined): anchor is CompleteAnchor {
   if (!anchor) return false;
   return [anchor.repo, anchor.branch, anchor.commit, anchor.env].every(
     (value) => typeof value === "string" && value.trim() !== "",

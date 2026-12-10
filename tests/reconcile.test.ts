@@ -88,7 +88,12 @@ describe("reconcile", () => {
         R: [row({ side: "R" })],
       },
     });
-    expect(r.outcome.kind).toBe("bad_derivation");
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "P",
+      keys: ["C1"],
+      reason: "unresolved_derives",
+    });
   });
 
   it("returns bad_derivation when two sides derive opposite conclusions from the same rows", () => {
@@ -100,7 +105,12 @@ describe("reconcile", () => {
         R: [row({ side: "R" }), row({ side: "R", kind: "C", key: "C1", text: "不是 bug", evidence: [], derives: ["F1"] })],
       },
     });
-    expect(r.outcome.kind).toBe("bad_derivation");
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "P",
+      keys: ["C1"],
+      reason: "contradictory_conclusions",
+    });
   });
 
   it("returns bad_derivation for same-key C rows with different derives from individually-agreeing rows", () => {
@@ -120,7 +130,12 @@ describe("reconcile", () => {
         ],
       },
     });
-    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "P",
+      keys: ["C1"],
+      reason: "contradictory_conclusions",
+    });
   });
 
   it("returns bad_derivation for cross-key C rows with equal derives and different text", () => {
@@ -132,7 +147,12 @@ describe("reconcile", () => {
         R: [row({ side: "R" }), row({ side: "R", kind: "C", key: "C2", text: "不是 bug", evidence: [], derives: ["F1"] })],
       },
     });
-    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1", "C2"] });
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "P",
+      keys: ["C1", "C2"],
+      reason: "contradictory_conclusions",
+    });
   });
 
   it("lets a conflicting norm row surface as norm_gap when both conclusions derive from it", () => {
@@ -190,7 +210,12 @@ describe("reconcile", () => {
         R: [row({ side: "R" })],
       },
     });
-    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "P",
+      keys: ["C1"],
+      reason: "unresolved_derives",
+    });
   });
 
   it("keeps bad_derivation for same-key C rows with different text and different agrees-only derives", () => {
@@ -210,7 +235,12 @@ describe("reconcile", () => {
         ],
       },
     });
-    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "P",
+      keys: ["C1"],
+      reason: "contradictory_conclusions",
+    });
   });
 
   it("returns single_sided for a key only one side submitted", () => {
@@ -271,7 +301,12 @@ describe("reconcile", () => {
         R: [row({ side: "R" })],
       },
     });
-    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "P",
+      keys: ["C1"],
+      reason: "unresolved_derives",
+    });
   });
 
   it("does not pair rows that share a key but have different kinds", () => {

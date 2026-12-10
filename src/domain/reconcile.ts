@@ -15,8 +15,10 @@ export type Outcome =
   | { kind: "norm_gap"; keys: string[] }
   | { kind: "unreachable"; keys: string[]; axis: "fact" | "norm" | "both" | "none" }
   | { kind: "invalid"; side: Side; errors: string[] }
-  | { kind: "bad_derivation"; side: Side; keys: string[] }
+  | { kind: "bad_derivation"; side: Side; keys: string[]; reason: BadDerivationReason }
   | { kind: "single_sided"; keys: string[] };
+
+export type BadDerivationReason = "unresolved_derives" | "contradictory_conclusions";
 
 export interface RowVerdict {
   key: string;
@@ -111,6 +113,7 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
 
   const bothSubmitted = cards.P.length > 0 && cards.R.length > 0;
   const bad: Array<{ side: Side; key: string }> = [];
+  let contradictory = false;
   if (bothSubmitted) {
     // A derivation is only broken when a target is absent, is still single-sided
     // after both cards landed, or points at another conclusion row. A conflicted
@@ -142,6 +145,7 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
       for (const r of rConclusions) {
         if (!settled(p) || !settled(r)) continue;
         if (sameSet(p.derives, r.derives) && p.text !== r.text) {
+          contradictory = true;
           bad.push({ side: "P", key: p.key }, { side: "R", key: r.key });
         }
       }
@@ -150,6 +154,7 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     for (const p of pConclusions) {
       const r = rConclusions.find((row) => row.key === p.key);
       if (!r || p.text === r.text || !settled(p) || !settled(r)) continue;
+      contradictory = true;
       bad.push({ side: "P", key: p.key }, { side: "R", key: r.key });
     }
   }
@@ -159,6 +164,10 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
         kind: "bad_derivation",
         side: bad[0]!.side,
         keys: [...new Set(bad.map((b) => b.key))],
+        // A contradiction is the sharper finding: both sides derived opposite
+        // answers from rows they already agree on. Otherwise the C row simply
+        // points at something that is not settled.
+        reason: contradictory ? "contradictory_conclusions" : "unresolved_derives",
       },
       rows: verdicts,
     };

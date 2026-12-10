@@ -9,7 +9,7 @@ describe("openDatabase", () => {
       .all()
       .map((r) => (r as { name: string }).name);
     expect(names).toEqual(
-      expect.arrayContaining(["rooms", "sides", "cards", "evidence", "events", "verdicts"]),
+      expect.arrayContaining(["rooms", "sides", "human_keys", "cards", "evidence", "events", "verdicts"]),
     );
     db.close();
   });

@@ -24,12 +24,15 @@ function readNumber(
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = readNumber("PORT", env.PORT, 8787, 1, 65535);
+  if (!Number.isInteger(port)) throw new Error("PORT 必须是整数");
   const dbPath = env.DB_PATH ?? "./data/debate.db";
   if (!dbPath.trim()) throw new Error("DB_PATH 不能为空");
+  const baseUrl = (env.BASE_URL ?? `http://localhost:${port}`).trim();
+  if (!baseUrl) throw new Error("BASE_URL 不能为空");
   return {
     port,
     dbPath,
-    baseUrl: env.BASE_URL ?? `http://localhost:${port}`,
+    baseUrl,
     maxRounds: readNumber("MAX_ROUNDS", env.MAX_ROUNDS, 4, 1),
     waitTimeoutMs: readNumber("WAIT_TIMEOUT_MS", env.WAIT_TIMEOUT_MS, 60_000, 1000),
     roomTtlMs: readNumber("ROOM_TTL_MS", env.ROOM_TTL_MS, 24 * 60 * 60 * 1000, 60_000),

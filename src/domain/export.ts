@@ -107,6 +107,16 @@ function eventSummary(event: EventRecord): string {
         p.expected as Anchor | undefined,
       )}`;
     case "human_verdict": {
+      const choices = Array.isArray(p.choices)
+        ? (p.choices as Array<{ key?: string; label?: string; reason?: string | null }>)
+        : [];
+      if (choices.length) {
+        const parts = choices.map((choice) => {
+          const reason = choice.reason ? `（理由：${choice.reason}）` : "";
+          return `${choice.key ?? ""} ${choice.label ?? ""}${reason}`.trim();
+        });
+        return `人工裁决：${parts.join("；")}`;
+      }
       const label = typeof p.label === "string" ? p.label : String(p.option ?? "");
       const reason = typeof p.reason === "string" && p.reason ? `；理由：${p.reason}` : "";
       return `人工裁决：${label}${reason}`;
@@ -140,6 +150,16 @@ export function exportMarkdown(db: Database, roomId: string): string {
   const evidence = latestEvidence(db, roomId);
   const events = listEvents(db, roomId, 0);
   const verdict = latestVerdict(db, roomId);
+  const adopted = new Set<string>();
+  const rejected = new Set<string>();
+  if (verdict) {
+    for (const choice of verdict.choices) {
+      for (const side of ["P", "R"] as Side[]) {
+        const bucket = side === choice.option.side ? adopted : rejected;
+        bucket.add(`${side}:${choice.key}`);
+      }
+    }
+  }
 
   // Substitution only sticks when the side has not signed its own card since.
   const substitutedAt = new Map<Side, number>();
@@ -165,16 +185,13 @@ export function exportMarkdown(db: Database, roomId: string): string {
     "",
   ];
 
-  if (verdict) {
-    lines.push(
-      "## 人工裁决",
-      "",
-      `- 问题：${verdict.question}`,
-      `- 选择：${verdict.choice?.label ?? "（未记录）"}`,
-      `- 理由：${verdict.reason?.trim() ? verdict.reason : "未填写"}`,
-      `- 操作者：${actorLabel(verdict.decidedBy ?? "")}`,
-      "",
-    );
+  if (verdict && verdict.choices.length) {
+    lines.push("## 人工裁决", "", `- 操作者：${actorLabel(verdict.decidedBy ?? "")}`);
+    for (const choice of verdict.choices) {
+      lines.push(`- ${choice.key}：${choice.option.label}`);
+      lines.push(`  - 理由：${choice.reason?.trim() ? choice.reason : "未填写"}`);
+    }
+    lines.push("");
   }
 
   lines.push("## 最终卡片", "");
@@ -182,12 +199,17 @@ export function exportMarkdown(db: Database, roomId: string): string {
   for (const side of ["P", "R"] as Side[]) {
     lines.push(`### ${side}${substituted(side) ? "（由人代填，非该侧 AI 签署）" : ""}`, "");
     for (const row of cards[side]) {
+      const decisionMark = adopted.has(`${side}:${row.key}`)
+        ? "（已采纳）"
+        : rejected.has(`${side}:${row.key}`)
+          ? "（未采纳）"
+          : "";
       if (row.kind === "C") {
         const derives = row.derives.length ? ` ← ${row.derives.join(" ")}` : "";
-        lines.push(`- ${row.key} ${row.text}${derives}`);
+        lines.push(`- ${row.key} ${row.text}${derives}${decisionMark}`);
       } else {
         const refs = row.evidence.length ? ` [${row.evidence.join(" ")}]` : "";
-        lines.push(`- ${row.key} ${row.text}${refs}`);
+        lines.push(`- ${row.key} ${row.text}${refs}${decisionMark}`);
       }
     }
     lines.push("");

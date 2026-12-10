@@ -231,7 +231,12 @@ describe("turn orchestration", () => {
       },
       1,
     );
-    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "R", keys: ["C1"] });
+    expect(r.outcome).toEqual({
+      kind: "bad_derivation",
+      side: "R",
+      keys: ["C1"],
+      reason: "unresolved_derives",
+    });
     expect(r.text).toBe("对方的结论行需要修正，已把发话权交回对方。");
     expect(getRoom(db, roomId)?.currentTurn).toBe("R");
     expect(getRoom(db, roomId)?.state).toBe("turn_r");
