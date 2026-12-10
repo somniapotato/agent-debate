@@ -6,9 +6,9 @@
   --ink-dim: #5f6368;
   --on-dark: #e8e6e1;
   --ok: #1e7a5a;
-  --warn: #b26a00;
+  --warn: #8a5300;
   --bad: #b3261e;
-  --muted: #6b7280;
+  --muted: #5b6167;
   --live: #f2a900;
   --row: 28px;
   --gap: 8px;
@@ -16,6 +16,34 @@
   --sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --mono: "Commit Mono", ui-monospace, SFMono-Regular, monospace;
   --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* Archivo is variable; the same latin file carries weights 400/600/700. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/public/fonts/archivo-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/public/fonts/archivo-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 700;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/public/fonts/archivo-latin.woff2") format("woff2");
 }
 
 * { box-sizing: border-box; }
@@ -102,7 +130,7 @@ input, textarea { caret-color: var(--ink); }
   gap: 16px;
 }
 
-input, textarea {
+input:not([type="radio"]):not([type="checkbox"]), textarea {
   width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -114,9 +142,11 @@ input, textarea {
 
 textarea { resize: vertical; }
 
-input::placeholder, textarea::placeholder { color: var(--ink-dim); opacity: 1; }
+input:not([type="radio"]):not([type="checkbox"])::placeholder,
+textarea::placeholder { color: var(--ink-dim); opacity: 1; }
 
-input:focus, textarea:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+input:not([type="radio"]):not([type="checkbox"]):focus,
+textarea:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
 
 button {
   padding: 8px 16px;
@@ -213,8 +243,12 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   border-bottom: 1px solid var(--line);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  transition: transform .14s var(--ease);
 }
+
+/* Only the row content retracts; the ::after notch stays anchored to the spine. */
+.rows .row > * { transition: transform .14s var(--ease); }
+
+.rows .row.empty::after { display: none; }
 
 .column.p .rows .row { --retract: 2px; }
 .column.r .rows .row { --retract: -2px; }
@@ -257,7 +291,7 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   );
 }
 
-.rows .row.agree { transform: translateX(var(--retract, 0)); }
+.rows .row.agree > * { transform: translateX(var(--retract, 0)); }
 
 /* A 1px notch runs from each row to the centre spine. */
 .rows .row::after {
@@ -279,7 +313,7 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 .rows .row.pending::after, .rows .row.single_sided::after { background: var(--warn); }
 
 /* Signature: only a resolving row animates, retracting 2px into the spine. */
-.rows .row.is-resolving { animation: row-settle .14s var(--ease); }
+.rows .row.is-resolving > * { animation: row-settle .14s var(--ease); }
 .rows .row.is-resolving .mark { animation: mark-fill .14s var(--ease); }
 
 @keyframes row-settle {
@@ -311,10 +345,7 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   color: var(--ink-dim);
   font: 11px var(--mono);
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
 }
-
-.ev:hover { border-color: var(--ink-dim); color: var(--ink); }
 
 .join-card {
   margin-top: 16px;
@@ -407,6 +438,21 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 .modal-body .actions a { margin-top: 0; }
 .modal-body .actions button { margin-top: 0; }
 
+.modal-body fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.modal-body legend {
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .modal-body label.opt {
   display: flex;
   align-items: flex-start;
@@ -414,11 +460,15 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   margin: 8px 0;
   font-size: 14px;
   line-height: 1.45;
+  cursor: pointer;
 }
 
 .modal-body input[type="radio"] {
   flex: 0 0 auto;
+  width: auto;
+  height: auto;
   margin: 4px 0 0;
+  padding: 0;
   accent-color: var(--on-dark);
 }
 
@@ -466,7 +516,9 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 
   .board { grid-template-columns: 1fr; }
 
-  .column { min-height: 0; padding: 16px 0 24px; }
+  .column,
+  .column.p,
+  .column.r { min-height: 0; padding: 16px 0 24px; }
   .column.p { border-bottom: 1px solid var(--line); }
 
   .spine { display: none; }
@@ -487,8 +539,8 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
     overflow-wrap: anywhere;
   }
 
-  .rows .row.agree { transform: none; }
-  .rows .row.is-resolving { animation: none; }
+  .rows .row.agree > * { transform: none; }
+  .rows .row.is-resolving > * { animation: none; }
 
   .create .row { grid-template-columns: 1fr; }
 
@@ -503,6 +555,6 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rows .row { transition: none; }
-  .rows .row.is-resolving, .rows .row.is-resolving .mark { animation: none; }
+  .rows .row > * { transition: none; }
+  .rows .row.is-resolving > *, .rows .row.is-resolving .mark { animation: none; }
 }

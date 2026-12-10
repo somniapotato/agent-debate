@@ -43,19 +43,28 @@
   }
   const creds = store[roomId] && typeof store[roomId] === "object" ? store[roomId] : {};
 
-  function commandFor(side) {
+  function endpointFor(side) {
     const token = creds[side];
     if (!token) return null;
     const url = `${location.origin}/mcp?room=${encodeURIComponent(roomId)}&token=${encodeURIComponent(token)}`;
+    return { url, encodedToken: encodeURIComponent(token) };
+  }
+
+  function commandWith(side, url) {
     return `claude mcp add --transport http debate-${side} "${url}"\n\n用 debate 工具加入房间：先 debate_brief，然后循环 debate_wait → debate_post。`;
   }
 
+  function commandFor(side) {
+    const endpoint = endpointFor(side);
+    return endpoint ? commandWith(side, endpoint.url) : null;
+  }
+
   function previewFor(side) {
-    const command = commandFor(side);
-    const token = creds[side];
-    if (!command || !token) return null;
-    // Never put the token in the page body; the copy button writes the real command.
-    return command.split(token).join("•".repeat(12));
+    const endpoint = endpointFor(side);
+    if (!endpoint) return null;
+    // Redact from the already-encoded URL; raw-token splitting misses escaped tokens.
+    const url = endpoint.url.replace(`token=${endpoint.encodedToken}`, "token=REDACTED");
+    return commandWith(side, url);
   }
 
   const board = document.getElementById("board");
@@ -76,6 +85,32 @@
       if (target instanceof HTMLElement) target.focus();
     });
   }
+
+  let returnFocus = null;
+
+  function openModal() {
+    if (!modal) return;
+    if (modal.hidden) {
+      const active = document.activeElement;
+      returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+    modal.hidden = false;
+    focusVerdict();
+  }
+
+  function closeModal() {
+    if (!modal) return;
+    modal.hidden = true;
+    const target = returnFocus;
+    returnFocus = null;
+    if (target && document.contains(target)) target.focus();
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !modal || modal.hidden) return;
+    event.preventDefault();
+    closeModal();
+  });
 
   function fillCopyBlocks() {
     for (const pre of board.querySelectorAll("pre[data-copy]")) {
@@ -118,7 +153,9 @@
       await navigator.clipboard.writeText(command);
       showResult("已复制");
     } catch {
-      showResult("复制失败");
+      // Clipboard needs a secure context; never echo the token into the page.
+      button.title = "复制失败：请用 HTTPS 或 localhost 打开本页，或让创建者重新生成房间。";
+      showResult("复制失败 · 需 HTTPS/localhost 或重新生成房间");
     }
   });
 
@@ -181,6 +218,17 @@
     }
   }
 
+  let refreshTimer = null;
+
+  // card_posted and reconciled arrive together; coalesce them into one fetch.
+  function scheduleRefresh() {
+    if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+    refreshTimer = window.setTimeout(() => {
+      refreshTimer = null;
+      void refresh();
+    }, 60);
+  }
+
   function appendTimeline(event) {
     if (!timeline) return;
     const time = new Date(event.ts).toLocaleTimeString("zh-CN", { hour12: false });
@@ -227,6 +275,7 @@
       event.type === "needs_human" ||
       event.type === "human_freeze" ||
       event.type === "human_end" ||
+      event.type === "anchor_mismatch" ||
       event.type === "round_limit_reached"
     ) {
       setState("needs_human", "需要裁决");
@@ -247,6 +296,7 @@
     "human_freeze",
     "human_end",
     "human_substituted",
+    "anchor_mismatch",
     "expired",
   ]);
 
@@ -266,8 +316,12 @@
     "human_freeze",
     "human_end",
     "human_substituted",
+    "anchor_mismatch",
   ];
 
+  // The timeline is a live ticker: it starts at data-after and does not replay
+  // history. Known events are represented by the server-rendered board and the
+  // markdown export; replaying them would need a second SSE pass or a new route.
   const initialAfter = Number.parseInt(board.dataset.after || "", 10);
   let cursor = Number.isInteger(initialAfter) && initialAfter >= 0 ? initialAfter : 0;
   const source = new EventSource(
@@ -286,15 +340,18 @@
     cursor = seq;
     appendTimeline(event);
     syncHead(event);
-    if (REFRESH.has(event.type)) void refresh();
+    if (REFRESH.has(event.type)) scheduleRefresh();
     if (event.type === "agreed" || event.type === "human_verdict") {
       void showVerdict("agreed");
     } else if (
       event.type === "needs_human" ||
       event.type === "human_freeze" ||
-      event.type === "human_end"
+      event.type === "human_end" ||
+      event.type === "anchor_mismatch"
     ) {
       void showVerdict("needs_human");
+    } else if (event.type === "expired") {
+      void showVerdict("abandoned");
     }
   }
 
@@ -313,9 +370,7 @@
     button.type = "button";
     button.className = "ghost";
     button.textContent = "关闭";
-    button.addEventListener("click", () => {
-      if (modal) modal.hidden = true;
-    });
+    button.addEventListener("click", closeModal);
     return button;
   }
 
@@ -336,8 +391,14 @@
     if (kind === "agreed") {
       heading.textContent = "■ 已锁定 · 一致";
       verdictBody.appendChild(actions(exportLink(), closeButton()));
-      modal.hidden = false;
-      focusVerdict();
+      openModal();
+      return;
+    }
+
+    if (kind === "abandoned") {
+      heading.textContent = "○ 已过期 · 房间关闭";
+      verdictBody.appendChild(actions(exportLink(), closeButton()));
+      openModal();
       return;
     }
 
@@ -363,18 +424,18 @@
       note.textContent = "辩论无法继续，见时间线与导出。";
       verdictBody.appendChild(note);
       verdictBody.appendChild(actions(exportLink(), closeButton()));
-      modal.hidden = false;
-      focusVerdict();
+      openModal();
       return;
     }
-
-    const question = document.createElement("p");
-    question.textContent = data.question;
-    verdictBody.appendChild(question);
 
     const options = data.options;
     const form = document.createElement("form");
     form.noValidate = true;
+
+    const fieldset = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    legend.textContent = data.question;
+    fieldset.appendChild(legend);
 
     for (const option of options) {
       const label = document.createElement("label");
@@ -386,11 +447,13 @@
       const text = document.createElement("span");
       text.textContent = option.label;
       label.append(radio, text);
-      form.appendChild(label);
+      fieldset.appendChild(label);
     }
+    form.appendChild(fieldset);
 
     const reason = document.createElement("textarea");
     reason.rows = 2;
+    reason.setAttribute("aria-label", "裁决理由");
     reason.placeholder = "选择非最高等级依据时必须填写理由";
     form.appendChild(reason);
 
@@ -441,7 +504,7 @@
           }),
         });
         if (response.ok) {
-          modal.hidden = true;
+          closeModal();
           void refresh();
           return;
         }
@@ -456,9 +519,8 @@
 
     sync();
     verdictBody.appendChild(form);
-    verdictBody.appendChild(actions(exportLink()));
-    modal.hidden = false;
-    focusVerdict();
+    verdictBody.appendChild(actions(exportLink(), closeButton()));
+    openModal();
   }
 
   fillCopyBlocks();
@@ -466,4 +528,5 @@
 
   if (root.dataset.state === "needs_human") void showVerdict("needs_human");
   else if (root.dataset.state === "agreed") void showVerdict("agreed");
+  else if (root.dataset.state === "abandoned") void showVerdict("abandoned");
 })();
