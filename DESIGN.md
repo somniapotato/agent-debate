@@ -130,7 +130,7 @@ A paper-and-ink palette with four status inks; the only warm accent is the amber
 - **Status Unreachable** (#5B6167): the ! mark, the inactive dot, and overruled row text. Adapted from a lighter grey for the same reason.
 
 ### Tertiary
-- **Live Turn** (#F2A900): an 8px dot beside the turn label while the room is live (lobby included); muted once the room reaches a terminal state. Not a general accent, not text, not a fill for anything larger than a dot.
+- **Live Turn** (#F2A900): an 8px dot beside the turn label only while a side actually holds the turn. Muted in the lobby, in terminal states, and while waiting for a decision. Not a general accent, not text, not a fill for anything larger than a dot.
 
 ### Neutral
 - **Aluminium Ground** (#F1EFE9): page ground, column ground, input ground, event chip ground.
@@ -143,7 +143,7 @@ A paper-and-ink palette with four status inks; the only warm accent is the amber
 
 **The Two-Channel Status Rule.** Every status is symbol plus colour: ■ 一致, ▲ 冲突, ○ 待定, ! 不可达, — 未采纳. Conflict adds a 45° hairline hatch so it survives greyscale and colour-blind reading. Colour alone never carries a status.
 
-**The Amber Liveness Rule.** #F2A900 is the live-room dot beside the turn label, and nothing else. It is never text, never a button or link colour, and never the sole indicator: the label names the actual state (等待 / P 该说话 / R 该说话), and the dot goes muted in every terminal state.
+**The Amber Liveness Rule.** #F2A900 is the live-turn dot beside the turn label, and nothing else. It is never text, never a button or link colour, and never the sole indicator: the label names the actual state (等待 / P 该说话 / R 该说话 / 已锁定 / 需要裁决), and the dot is muted whenever no side holds the turn.
 
 ## Typography
 
@@ -192,7 +192,7 @@ There are no shadows anywhere in the build. Depth is conveyed by three things on
 
 ## Shapes
 
-Controls, panels and the modal use a 2px radius — enough to read as manufactured, not enough to read as a pill. The join panel and its command block are square-cornered. The only circles are the 8px status dots. The only true square is the 6px signature notch, centred on the spine edge of every row. Conflict rows carry a 45° repeating hairline hatch at 6px pitch; the legend swatch uses a denser 4px pitch so it reads at 20×10px.
+Controls, panels and the modal use a 2px radius — enough to read as manufactured, not enough to read as a pill. The join panel and its command block keep that 2px control radius. The only circles are the 8px status dots. The only true square is the 6px signature notch, centred on the spine edge of every row. Conflict rows carry a 45° repeating hairline hatch at 6px pitch; the legend swatch uses a denser 4px pitch so it reads at 20×10px.
 
 ### Named Rules
 **The Two-Corner Rule.** 2px on controls, chips, event pills and the modal; 50% on dots; square on panels. No other radius enters the system.
@@ -223,7 +223,7 @@ An 11px mono line under the board, separated by a hairline, listing the five mar
 A 48px single-line footer with a 12px mono stream of `▏ HH:MM:SS event` entries. Human-triggered events set in ink 600, everything else in dim. Event pills on the board use the same 11px mono on a hairline-bordered 2px-radius chip.
 
 ### Verdict Modal
-A fixed centred overlay: 72%-opaque instrument-black scrim, a `min(640px, 100%)` black body with 28px padding and 2px radius. Heading 18px, groups as fieldsets with 15px/600 legends, 14px radio options, a 13px textarea that appears only when a lower-level choice needs a reason, and a 13px error line mixed from conflict red and on-dark. The one action row carries 导出 and 关闭; the primary submit is on-dark fill with black text. All focus rings inside are on-dark.
+A fixed centred overlay: 72%-opaque instrument-black scrim, a `min(640px, 100%)` black body with 28px padding and 2px radius. Heading 18px; each disputed key is a fieldset with a 1px on-dark hairline and a 12px Commit Mono legend; 14px radio options; a 13px textarea that appears only when a lower-level choice needs a reason; a 13px error line mixed from conflict red and on-dark. The one action row carries 导出 and 关闭; the primary submit is on-dark fill with black text. All focus rings inside are on-dark.
 
 ### Create Form
 A centred 720px column. Labels are 13px dim with a 4px gap above their control; text inputs are ground-filled, hairline-stroked, 2px radius, 8px × 12px padding; focus is a 2px ink outline at −1px offset. The submit is the primary button with a ▸ glyph.
