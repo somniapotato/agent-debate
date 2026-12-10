@@ -3283,6 +3283,8 @@ git commit -m "feat: add container build, readme and end-to-end acceptance"
 - 已修：`pages.tsx` 扩展名、Task 5 的 `require` 用法、SSE 重连读取 `Last-Event-ID`、24 小时过期清理、人工裁决按等级校验、`concede` 必须引用编号、空卡片拒绝、首轮 `bad_derivation` 误判。
 - 已知偏差：
   - `unreachable` 与 `norm_gap` 都直接转 `needs_human`；`single_sided` 不阻塞轮次，只在超轮次或人工介入时收尾。这与规格 §6.1 的"不参与收敛"一致。
-  - `verdicts` 表已建但 MVP 不写入，裁决只记在 `events` 与房间状态里。先例库与审计导出留到下一版。
+  - `verdicts` 表在实现中已启用：记录逐 key 的选择与理由；导出同时写入人工裁决段。先例库仍留到下一版。
+  - 实现阶段对执行计划做了两处修正，以设计文档为准：C 行指向冲突行时不再判 `bad_derivation`，交给聚合层出 `fact_gap`/`norm_gap`；人工动作改用独立的 `humanKey`，不复用 agent token。
+  - 本节上方 Task 3 的参考代码保留的是修正前逻辑，实际实现以 `src/domain/reconcile.ts` 为准。
   - 过期清理靠 5 分钟一次的定时器，不是精确到秒的调度；房间在过期后最多 5 分钟内仍可读。
 - 类型一致性：`StoredRow.derives` 全链路使用；`SubmitOutcome.outcome` 在 Task 6 定义、Task 7 消费；`Outcome` 只在 `src/domain/reconcile.ts` 定义一次；`AppServer.port()` 在 Task 7 定义、Task 11 消费。

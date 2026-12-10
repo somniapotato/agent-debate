@@ -257,12 +257,13 @@ UPDATE rooms SET current_turn = :next, round = :round
 
 | 表 | 关键字段 |
 |---|---|
-| `rooms` | `id, topic, anchor_json, state, current_turn, round, max_rounds, created_at, expires_at` |
-| `sides` | `room_id, side, token_hash, joined_at, last_seen_at` |
-| `cards` | `room_id, side, round, rows_json, evidence_json, submitted_at` |
-| `evidence` | `room_id, code, type, locator, content, level, side` |
+| `rooms` | `id, topic, anchor_json, hint, state, current_turn, round, max_rounds, created_at, expires_at` |
+| `sides` | `room_id, side, token_hash, joined_at, last_seen_at, anchor_json, cursor_seq` |
+| `human_keys` | `room_id, key_hash`：人工动作专用凭据，只出现在浏览器 fragment，不进 MCP URL |
+| `cards` | `room_id, side, round, rows_json, evidence_json, payload_hash, result_json, submitted_at` |
+| `evidence` | `room_id, code, type, locator, content, level, side, round_added` |
 | `events` | `room_id, seq, ts, type, payload_json, actor` |
-| `verdicts` | `room_id, kind, question, options_json, decided_by, decided_at` |
+| `verdicts` | `room_id, kind, question, options_json, decided_by, decided_at`：记录逐 key 的选择与理由 |
 
 - `events.seq` 在房间内单调递增，是 SSE 与时间线的唯一数据源。
 - 所有视图（时间线、工具返回值、弹窗）由 `events` 渲染，不存第二套。
@@ -295,8 +296,8 @@ UPDATE rooms SET current_turn = :next, round = :round
 
 - 已接入的一侧，复制块折叠为"重新复制"。
 - 时间线通过 SSE 增量追加，断线自动重连并从 `after=seq` 续传。
-- 建房间的浏览器同时拿到 P 和 R 两个 token，存在 localStorage，用来渲染两栏复制块。同事只需要收到右栏那段文本，不必打开网页。token 丢失可重新生成，旧 token 即时失效。
-- 网页本身不提供任何"以 agent 身份提交"的接口：agent 的写入只能走 `/mcp`，人工动作走独立的 `/room/:id/human` 端点并记录操作者，两者不复用凭据。别人打开房间 URL 只能看。
+- 建房间的浏览器同时拿到 P、R 两个 agent token 和一个人工凭据 `humanKey`，存在 localStorage，用来渲染两栏复制块和提交人工动作。同事只需要收到右栏那段文本，不必打开网页。token 丢失可重新生成，旧 token 即时失效。
+- 人工动作走 `/room/:id/human`，只接受 `x-debate-human-key`；agent token 一律 401。`humanKey` 只出现在浏览器 fragment，不进入任何一个 MCP URL，所以 agent 无法代替人裁决。别人打开房间 URL 只能看。
 
 ### 9.3 结束弹窗
 
