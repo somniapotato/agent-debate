@@ -63,6 +63,7 @@ export function saveCard(
   }
 
   const evidenceMap: Record<string, string> = {};
+  const result: SubmitResult = { outcomeKind: "pending", terminal: false, detail: null };
   const tx = db.transaction(() => {
     for (const e of card.evidence) {
       evidenceMap[e.ref] = findOrCreateEvidence(db, roomId, side, round, e);
@@ -71,7 +72,6 @@ export function saveCard(
       ...r,
       evidence: r.evidence.map((ref) => evidenceMap[ref] ?? ref),
     }));
-    const result: SubmitResult = { outcomeKind: "pending", terminal: false, detail: null };
     db.prepare(
       `insert into cards (room_id, side, round, rows_json, evidence_json, payload_hash, result_json, submitted_at)
        values (?, ?, ?, ?, ?, ?, ?, ?)
@@ -93,7 +93,7 @@ export function saveCard(
     );
   });
   tx();
-  return { evidenceMap, result: { outcomeKind: "pending", terminal: false, detail: null } };
+  return { evidenceMap, result };
 }
 
 export function recordResult(
@@ -131,6 +131,13 @@ export function latestCards(db: Database, roomId: string): Record<Side, StoredRo
 }
 
 export function latestEvidence(db: Database, roomId: string): Map<string, EvidenceRecord> {
+  const cards = latestCards(db, roomId);
+  const referenced = new Set<string>();
+  for (const side of ["P", "R"] as Side[]) {
+    for (const row of cards[side]) {
+      for (const code of row.evidence) referenced.add(code);
+    }
+  }
   const rows = db.prepare("select * from evidence where room_id = ?").all(roomId) as Array<{
     code: string;
     type: string;
@@ -141,18 +148,20 @@ export function latestEvidence(db: Database, roomId: string): Map<string, Eviden
     round_added: number;
   }>;
   return new Map(
-    rows.map((r) => [
-      r.code,
-      {
-        code: r.code,
-        type: r.type as EvidenceRecord["type"],
-        locator: r.locator,
-        content: r.content,
-        level: (r.level as EvidenceRecord["level"]) ?? undefined,
-        side: r.side,
-        roundAdded: r.round_added,
-      },
-    ]),
+    rows
+      .filter((r) => referenced.has(r.code))
+      .map((r) => [
+        r.code,
+        {
+          code: r.code,
+          type: r.type as EvidenceRecord["type"],
+          locator: r.locator,
+          content: r.content,
+          level: (r.level as EvidenceRecord["level"]) ?? undefined,
+          side: r.side,
+          roundAdded: r.round_added,
+        },
+      ]),
   );
 }
 
