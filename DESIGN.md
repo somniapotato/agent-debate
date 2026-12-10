@@ -192,7 +192,7 @@ There are no shadows anywhere in the build. Depth is conveyed by three things on
 
 ## Shapes
 
-Controls, chips, event pills and the modal use a 2px radius — enough to read as manufactured, not enough to read as a pill. The join panel is square; only its command block keeps that 2px control radius. The only circles are the 8px status dots. The only true square is the 6px signature notch, centred on the spine edge of every row. Conflict rows carry a 45° repeating hairline hatch at 6px pitch; the legend swatch uses a denser 4px pitch so it reads at 20×10px.
+Controls, chips, event pills and the modal use a 2px radius — enough to read as manufactured, not enough to read as a pill. The join panel is square-cornered (zero radius); only its command block keeps that 2px control radius. The only circles are the 8px status dots. The only perfect square is the 6px signature notch, centred on the spine edge of every row. Conflict rows carry a 45° repeating hairline hatch at 6px pitch; the legend swatch uses a denser 4px pitch so it reads at 20×10px.
 
 ### Named Rules
 **The Two-Corner Rule.** 2px on controls, chips, event pills and the modal; 50% on dots; square on panels. No other radius enters the system.
@@ -235,7 +235,7 @@ A centred 720px column. Labels are 13px dim with a 4px gap above their control; 
 - **Do** encode every status twice: the fixed glyph (■ ▲ ○ ! —) plus colour, with the 45° hatch additionally marking conflict.
 - **Do** keep every assertion row at 13px text on the 28px rhythm, with the fields in the order mark / kind / key / assertion / evidence.
 - **Do** show evidence codes inside the row that cites them, at 11px mono with the `⌗` prefix.
-- **Do** use 1px hairlines (#D8D5CE) for every separator and 2px radius for every control and panel.
+- **Do** use 1px hairlines (#D8D5CE) for every separator, and 2px radius on controls, chips and the modal; the join panel stays square-cornered.
 - **Do** set metadata, keys, codes and times in Commit Mono with tabular numerals.
 - **Do** animate only a resolving row — 2px retract, notch hollow to solid, 140ms `cubic-bezier(.2,.8,.2,1)` — and remove that motion under `prefers-reduced-motion`.
 - **Do** self-host Archivo and Commit Mono as woff2.
