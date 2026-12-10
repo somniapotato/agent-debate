@@ -297,6 +297,7 @@
     "human_end",
     "human_substituted",
     "anchor_mismatch",
+    "round_limit_reached",
     "expired",
   ]);
 
@@ -324,6 +325,8 @@
   // markdown export; replaying them would need a second SSE pass or a new route.
   const initialAfter = Number.parseInt(board.dataset.after || "", 10);
   let cursor = Number.isInteger(initialAfter) && initialAfter >= 0 ? initialAfter : 0;
+  // The timeline is a live ticker, so this mirrors its newest event.
+  let lastEvent = null;
   const source = new EventSource(
     `/room/${encodeURIComponent(roomId)}/events?after=${cursor}`,
   );
@@ -338,6 +341,7 @@
     const seq = Number(event.seq);
     if (!Number.isInteger(seq) || seq <= cursor) return;
     cursor = seq;
+    lastEvent = event;
     appendTimeline(event);
     syncHead(event);
     if (REFRESH.has(event.type)) scheduleRefresh();
@@ -347,7 +351,8 @@
       event.type === "needs_human" ||
       event.type === "human_freeze" ||
       event.type === "human_end" ||
-      event.type === "anchor_mismatch"
+      event.type === "anchor_mismatch" ||
+      event.type === "round_limit_reached"
     ) {
       void showVerdict("needs_human");
     } else if (event.type === "expired") {
@@ -381,9 +386,41 @@
     return row;
   }
 
+  function anchorParts(anchor) {
+    if (!anchor || typeof anchor !== "object") return null;
+    const { repo, branch, commit, env } = anchor;
+    if (
+      typeof repo !== "string" || repo === "" ||
+      typeof branch !== "string" || branch === "" ||
+      typeof commit !== "string" || commit === "" ||
+      typeof env !== "string" || env === ""
+    ) {
+      return null;
+    }
+    return `${repo} · ${branch} · ${commit} · ${env}`;
+  }
+
+  // Shown when the mismatch event is the newest one in the ticker; payloads
+  // from the server carry the agent's declared anchor under `got` and the
+  // room's anchor under `expected`.
+  function anchorNote(event) {
+    const payload = event?.payload;
+    if (!payload || typeof payload !== "object") return null;
+    const got = anchorParts(payload.got);
+    const expected = anchorParts(payload.expected);
+    if (!got || !expected) return null;
+    const note = document.createElement("p");
+    note.className = "anchor-note";
+    note.textContent = `你声明：${got}；房间：${expected}`;
+    return note;
+  }
+
   async function showVerdict(kind) {
     if (!modal || !verdictBody) return;
     verdictBody.replaceChildren();
+
+    const anchorEvent =
+      lastEvent && lastEvent.type === "anchor_mismatch" ? lastEvent : null;
 
     const heading = document.createElement("h2");
     verdictBody.appendChild(heading);
@@ -403,6 +440,9 @@
     }
 
     heading.textContent = "○ 需要你定一句";
+
+    const note = anchorNote(anchorEvent);
+    if (note) verdictBody.appendChild(note);
 
     let data = { kind: "none" };
     try {

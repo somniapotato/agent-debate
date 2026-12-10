@@ -472,16 +472,29 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   accent-color: var(--on-dark);
 }
 
+.modal-body input,
+.modal-body textarea { caret-color: var(--on-dark); }
+
+.modal-body ::selection {
+  background: rgba(232, 230, 225, .28);
+  color: var(--on-dark);
+}
+
 .modal-body textarea {
   width: 100%;
   margin: 12px 0 0;
   padding: 8px 12px;
-  border: 1px solid rgba(232, 230, 225, .28);
+  border: 1px solid rgba(232, 230, 225, .55);
   border-radius: 2px;
   background: transparent;
   color: var(--on-dark);
   font: 13px/1.5 var(--sans);
   resize: vertical;
+}
+
+.modal-body textarea:focus {
+  outline: 2px solid var(--on-dark);
+  outline-offset: -1px;
 }
 
 .modal-body textarea::placeholder { color: rgba(232, 230, 225, .64); }
