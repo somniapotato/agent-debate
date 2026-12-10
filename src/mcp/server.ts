@@ -40,6 +40,9 @@ const anchorSchema = z.object({
   client: z.string().optional(),
 });
 
+// 这些结果要求 agent 采取行动，应标记为工具错误。
+const ACTIONABLE_OUTCOMES = new Set(["invalid", "bad_derivation", "different_question"]);
+
 export function buildMcpServer(ctx: ToolContext): McpServer {
   const server = new McpServer({ name: "debate", version: "0.1.0" });
 
@@ -86,7 +89,15 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
     async ({ rows, evidence, anchor }) => {
       const r = submitCard(ctx.db, ctx.roomId, ctx.side, { rows, evidence, anchor });
       if (!r.ok) return { content: [{ type: "text", text: r.text }], isError: true };
-      return { content: [{ type: "text", text: renderOutcome(ctx.db, ctx.roomId, ctx.side, r.outcome, r.evidenceMap) }] };
+      return {
+        content: [
+          {
+            type: "text",
+            text: r.text || renderOutcome(ctx.db, ctx.roomId, ctx.side, r.outcome, r.evidenceMap),
+          },
+        ],
+        isError: ACTIONABLE_OUTCOMES.has(r.outcome.kind),
+      };
     },
   );
 
@@ -105,7 +116,15 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
     async ({ cited_ids, rows, evidence, anchor }) => {
       const r = concede(ctx.db, ctx.roomId, ctx.side, cited_ids, { rows, evidence, anchor });
       if (!r.ok) return { content: [{ type: "text", text: r.text }], isError: true };
-      return { content: [{ type: "text", text: renderOutcome(ctx.db, ctx.roomId, ctx.side, r.outcome, r.evidenceMap) }] };
+      return {
+        content: [
+          {
+            type: "text",
+            text: r.text || renderOutcome(ctx.db, ctx.roomId, ctx.side, r.outcome, r.evidenceMap),
+          },
+        ],
+        isError: ACTIONABLE_OUTCOMES.has(r.outcome.kind),
+      };
     },
   );
 

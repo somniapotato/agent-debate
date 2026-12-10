@@ -27,7 +27,7 @@ export function renderOutcome(
   db: Database,
   roomId: string,
   side: Side,
-  outcome: Outcome | { kind: string },
+  outcome: Outcome | { kind: "wrong_turn" },
   evidenceMap: Record<string, string>,
 ): string {
   const room = getRoom(db, roomId);
@@ -40,36 +40,34 @@ export function renderOutcome(
       return ["已达成一致。", `依据编号：${mapText || "无"}`, "房间已关闭，无需再提交。"].join("\n");
     case "fact_gap":
       return [
-        `事实分歧：${(outcome as { keys: string[] }).keys.join("、")}`,
+        `事实分歧：${outcome.keys.join("、")}`,
         `依据编号：${mapText || "无"}`,
         "请双方核对同一锚点下的实际行为，回填证据后重新提交。",
       ].join("\n");
     case "norm_gap":
       return [
-        `规范分歧：${(outcome as { keys: string[] }).keys.join("、")}`,
+        `规范分歧：${outcome.keys.join("、")}`,
         "两份依据打架，已冻结等待人工裁决。",
       ].join("\n");
     case "unreachable":
       return [
-        `有一方无权访问：${(outcome as { keys: string[] }).keys.join("、")}`,
+        `有一方无权访问：${outcome.keys.join("、")}`,
         "已转人工。不要再用默认标准推断。",
       ].join("\n");
     case "different_question":
       return "版本锚点不一致，这不是同一道题。请先对齐仓库、分支、commit 与环境。";
     case "invalid":
-      return ["卡片被拒绝：", ...(outcome as { errors: string[] }).errors, "请修正后重新 debate_post。"].join("\n");
+      return ["卡片被拒绝：", ...outcome.errors, "请修正后重新 debate_post。"].join("\n");
     case "bad_derivation":
       return [
-        `结论行无法由已确认的事实与规范推出：${(outcome as { keys: string[] }).keys.join("、")}`,
+        `结论行无法由已确认的事实与规范推出：${outcome.keys.join("、")}`,
         "请重写结论行，或补上缺失的 F/N 行。",
       ].join("\n");
     case "single_sided":
       return [
-        `以下行只有一方提交：${(outcome as { keys: string[] }).keys.join("、")}`,
+        `以下行只有一方提交：${outcome.keys.join("、")}`,
         "请对齐这些行，或由提交方撤回。",
       ].join("\n");
-    case "card_invalid":
-      return ["卡片格式有误：", ...(outcome as unknown as { errors: string[] }).errors].join("\n");
     default:
       return renderStatusText(db, roomId, side);
   }
@@ -87,7 +85,11 @@ export function renderStatusText(db: Database, roomId: string, side: Side): stri
     if (!cards[s].length) continue;
     lines.push(`${s} 的卡片：`);
     for (const row of cards[s]) {
-      const codes = row.evidence.map((c) => `${c}(${evidence.get(c)?.level ? LEVEL_NAMES[evidence.get(c)!.level!] : evidence.get(c)?.type ?? "?"})`);
+      const codes = row.evidence.map((c) => {
+        const record = evidence.get(c);
+        const level = row.kind === "N" ? row.level ?? record?.level : record?.level;
+        return `${c}(${level ? LEVEL_NAMES[level] : record?.type ?? "?"})`;
+      });
       lines.push(`  ${row.key} ${row.text}${codes.length ? ` [${codes.join(" ")}]` : ""}`);
     }
   }

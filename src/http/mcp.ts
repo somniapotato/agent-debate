@@ -29,4 +29,7 @@ export async function handleMcp(
   });
   await server.connect(transport);
   await transport.handleRequest(req, res);
+  res.on("close", () => {
+    void server.close();
+  });
 }

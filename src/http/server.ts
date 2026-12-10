@@ -14,7 +14,8 @@ export function createNodeServer(
 ): AppServer {
   const listener = getRequestListener(app.fetch);
   const server = createServer((req, res) => {
-    if ((req.url ?? "").startsWith("/mcp")) {
+    const pathname = new URL(req.url ?? "/", "http://x").pathname;
+    if (pathname === "/mcp") {
       void onMcp(req, res).catch((err) => {
         res.statusCode = 500;
         res.end(String(err));
@@ -24,7 +25,15 @@ export function createNodeServer(
     listener(req, res);
   });
   return {
-    listen: (port) => new Promise((resolve) => server.listen(port, () => resolve())),
+    listen: (port) =>
+      new Promise((resolve, reject) => {
+        const onError = (err: Error) => reject(err);
+        server.once("error", onError);
+        server.listen(port, () => {
+          server.off("error", onError);
+          resolve();
+        });
+      }),
     port: () => {
       const addr = server.address();
       if (!addr || typeof addr === "string") return 0;
