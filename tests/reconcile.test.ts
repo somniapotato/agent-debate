@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { reconcile } from "../src/domain/reconcile.js";
+import type { EvidenceRecord, StoredRow } from "../src/domain/types.js";
+
+const ev = (code: string, side: "P" | "R" = "P"): EvidenceRecord => ({
+  code, type: "doc", locator: `${code} loc`, content: `${code} content`, level: "L1", side, roundAdded: 1,
+});
+
+const row = (over: Partial<StoredRow>): StoredRow => ({
+  side: "P", kind: "F", key: "F1", text: "x", evidence: ["E1"], status: "assert", derives: [], ...over,
+});
+
+const evidence = new Map([["E1", ev("E1")], ["E2", ev("E2")]]);
+
+describe("reconcile", () => {
+  it("returns aligned when both sides agree", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({})], R: [row({ side: "R" })] },
+    });
+    expect(r.outcome.kind).toBe("aligned");
+  });
+
+  it("returns different_question when anchors differ", () => {
+    const r = reconcile({ anchorMismatch: true, evidence, cards: { P: [row({})], R: [row({ side: "R" })] } });
+    expect(r.outcome.kind).toBe("different_question");
+  });
+
+  it("returns fact_gap for conflicting fact rows", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({})], R: [row({ side: "R", text: "y" })] },
+    });
+    expect(r.outcome).toEqual({ kind: "fact_gap", keys: ["F1"] });
+  });
+
+  it("returns norm_gap for conflicting norm rows", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({ kind: "N", key: "N1", level: "L1" })],
+        R: [row({ side: "R", kind: "N", key: "N1", level: "L1", text: "y" })],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "norm_gap", keys: ["N1"] });
+  });
+
+  it("returns unreachable when either side marks no-access", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({})], R: [row({ side: "R", status: "no-access", evidence: [] })] },
+    });
+    expect(r.outcome).toEqual({ kind: "unreachable", keys: ["F1"], axis: "fact" });
+  });
+
+  it("returns invalid when an evidence code cannot be resolved", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({ evidence: ["E9"] })], R: [row({ side: "R" })] },
+    });
+    expect(r.outcome.kind).toBe("invalid");
+  });
+
+  it("returns bad_derivation when a conclusion depends on an unresolved row", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({}), row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1", "N1"] })],
+        R: [row({ side: "R" })],
+      },
+    });
+    expect(r.outcome.kind).toBe("bad_derivation");
+  });
+
+  it("returns bad_derivation when two sides derive opposite conclusions from the same rows", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({}), row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] })],
+        R: [row({ side: "R" }), row({ side: "R", kind: "C", key: "C1", text: "不是 bug", evidence: [], derives: ["F1"] })],
+      },
+    });
+    expect(r.outcome.kind).toBe("bad_derivation");
+  });
+
+  it("returns single_sided for a key only one side submitted", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [row({})], R: [row({ side: "R", key: "F2", evidence: ["E1"] })] },
+    });
+    expect(r.outcome.kind).toBe("single_sided");
+  });
+
+  it("reports invalid without consulting cards when cardErrors exist", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: { P: [], R: [] },
+      cardErrors: { P: ["坏卡片"] },
+    });
+    expect(r.outcome).toEqual({ kind: "invalid", side: "P", errors: ["坏卡片"] });
+  });
+});
