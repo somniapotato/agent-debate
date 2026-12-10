@@ -117,14 +117,14 @@ claude mcp add --transport http debate-7f3a "https://HOST/mcp?room=room_7f3a&tok
 ```text
 row      = { kind: "F" | "N" | "C", key: string, text: string,
              evidence_refs: string[], level?: "L1".."L5",
-             status?: "assert" | "no-access" }
+             status?: "assert" | "no-access", derives?: string[] }
 evidence = { ref: string, type: "code" | "repro" | "log" | "test" | "doc" | "screen",
              locator: string, content: string }
 ```
 
 - `F` 事实行：依据类型只能是 code / repro / log / test / screen。
 - `N` 规范行：依据类型只能是 doc；`level` 必填。
-- `C` 结论行：不允许自带独立依据，只允许写派生关系 `F1+N1`。
+- `C` 结论行：不允许自带依据，必须用 `derives` 列出所依赖的键（如 `["F1","N1"]`），且这些键必须已达成一致。
 - `status` 缺省为 `assert`；标 `no-access` 的行不要求 `evidence_refs`。
 - `ref` 是提交方本地标签，服务端分配房间内全局编号 `E<n>` 并回传映射。
 - 未带 `level` 的规范行按 `L5 个人判断` 处理，不参与收敛。
