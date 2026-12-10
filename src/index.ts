@@ -1,0 +1,16 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { loadConfig } from "./config.js";
+import { openDatabase } from "./db/db.js";
+import { createApp } from "./app.js";
+import { createNodeServer } from "./http/server.js";
+import { handleMcp } from "./http/mcp.js";
+
+const config = loadConfig();
+if (!config.dbPath.includes(":memory:")) mkdirSync(dirname(config.dbPath), { recursive: true });
+const db = openDatabase(config.dbPath);
+const app = createApp({ db, config });
+const server = createNodeServer(app, (req, res) => handleMcp(req, res, { db, config }));
+
+await server.listen(config.port);
+console.log(`debate listening on ${config.baseUrl}`);
