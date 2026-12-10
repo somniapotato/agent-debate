@@ -8,7 +8,7 @@ export function CreatePage() {
         <p class="lede">填议题和版本锚点。两个 agent 接入后自动开始。</p>
         <form method="post" action="/rooms">
           <label>议题<input name="topic" required placeholder="无反馈点击是否算 bug" /></label>
-          <div class="row">
+          <div class="row two">
             <label>仓库<input name="repo" required placeholder="web-x" /></label>
             <label>分支<input name="branch" required placeholder="feat/login" /></label>
           </div>

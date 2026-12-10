@@ -708,8 +708,9 @@
     verdictBody.appendChild(heading);
 
     if (kind === "agreed") {
-      heading.textContent = "■ 已锁定 · 一致";
       const data = await fetchVerdict();
+      heading.textContent =
+        data.kind === "decided" ? "■ 已锁定 · 人已裁决" : "■ 已锁定 · 一致";
       if (data.kind === "decided") verdictBody.appendChild(decisionBlock(data));
       verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
       openModal();
@@ -731,7 +732,7 @@
     const data = await fetchVerdict();
 
     if (data.kind === "decided") {
-      heading.textContent = "■ 已锁定 · 一致";
+      heading.textContent = "■ 已锁定 · 人已裁决";
       verdictBody.appendChild(decisionBlock(data));
       verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
       openModal();

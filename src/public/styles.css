@@ -139,6 +139,8 @@ input, textarea { caret-color: var(--ink); }
   gap: 16px;
 }
 
+.create .row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 input:not([type="radio"]):not([type="checkbox"]), textarea {
   width: 100%;
   padding: 8px 12px;
@@ -231,7 +233,7 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   border-top: 1px solid var(--line);
 }
 
-.column { min-width: 0; min-height: 320px; padding: 16px 24px 24px; }
+.column { min-width: 0; min-height: 0; padding: 16px 24px 24px; }
 
 .column.p { padding-right: var(--gutter); }
 .column.r { padding-left: var(--gutter); }
@@ -320,8 +322,10 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 .rows .row.conflict .mark { color: var(--bad); }
 .rows .row.unreachable .mark { color: var(--muted); }
 .rows .row.pending .mark, .rows .row.single_sided .mark { color: var(--warn); }
-.rows .row.overruled { opacity: .55; }
-.rows .row.overruled .mark { color: var(--muted); }
+.rows .row.overruled .text,
+.rows .row.overruled .kind,
+.rows .row.overruled .key { color: var(--ink-dim); }
+.rows .row.overruled .mark { color: var(--ink-dim); }
 
 .rows .row.conflict {
   background-image: repeating-linear-gradient(
@@ -410,9 +414,10 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 .join-card pre {
   margin: 0 0 12px;
   padding: 12px;
+  border: 1px solid var(--line);
   border-radius: 2px;
-  background: var(--surface);
-  color: var(--on-dark);
+  background: #fff;
+  color: var(--ink);
   font: 12px/1.6 var(--mono);
   white-space: pre-wrap;
   word-break: break-all;

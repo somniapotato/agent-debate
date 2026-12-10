@@ -116,7 +116,15 @@ export function RoomPage(props: {
   verdict: { kind: string; question: string; options: unknown } | null;
 }) {
   const { room } = props;
-  const turn = room.currentTurn ? `${room.currentTurn} 该说话` : "等待";
+  const turn = room.currentTurn
+    ? `${room.currentTurn} 该说话`
+    : room.state === "agreed"
+      ? "已锁定"
+      : room.state === "needs_human"
+        ? "需要裁决"
+        : room.state === "abandoned"
+          ? "已过期"
+          : "等待";
   const terminal = TERMINAL_STATES.has(room.state);
   const operable = OPERABLE_STATES.has(room.state);
   const recent = props.events.slice(-TIMELINE_WINDOW);
@@ -126,7 +134,7 @@ export function RoomPage(props: {
         <header class="roomhead">
           <span class="roomid">{room.id}</span>
           <h1>{room.topic}</h1>
-          <span class="turn"><i class="dot live" /> {turn}</span>
+          <span class="turn"><i class={`dot${terminal ? "" : " live"}`} /> {turn}</span>
           <span class="round">第 {room.round}/{room.maxRounds} 轮</span>
           <span class="elapsed" data-created={String(room.createdAt)}>
             已用 {formatElapsed(Date.now() - room.createdAt)}
