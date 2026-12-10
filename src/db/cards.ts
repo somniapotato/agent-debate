@@ -176,3 +176,25 @@ export function opponentLatestEvidenceCodes(db: Database, roomId: string, side: 
   const rows = JSON.parse(row.rows_json) as StoredRow[];
   return [...new Set(rows.flatMap((r) => r.evidence))];
 }
+
+export function opponentNewEvidenceCodes(db: Database, roomId: string, side: Side): string[] {
+  const other: Side = side === "P" ? "R" : "P";
+  const card = db
+    .prepare(
+      "select rows_json, round from cards where room_id = ? and side = ? order by round desc limit 1",
+    )
+    .get(roomId, other) as { rows_json: string; round: number } | undefined;
+  if (!card) return [];
+
+  const referenced = [
+    ...new Set((JSON.parse(card.rows_json) as StoredRow[]).flatMap((r) => r.evidence)),
+  ];
+  const addedThisRound = new Set(
+    (
+      db
+        .prepare("select code from evidence where room_id = ? and round_added = ?")
+        .all(roomId, card.round) as Array<{ code: string }>
+    ).map((r) => r.code),
+  );
+  return referenced.filter((code) => addedThisRound.has(code));
+}

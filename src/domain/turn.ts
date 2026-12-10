@@ -1,25 +1,56 @@
 import type { Database } from "better-sqlite3";
-import type { EvidenceInput, RowInput, Side } from "./types.js";
+import type { Anchor, EvidenceInput, RowInput, Side } from "./types.js";
 import { getRoom, advanceTurn } from "../db/rooms.js";
-import { latestCards, latestEvidence, opponentLatestEvidenceCodes, recordResult, saveCard } from "../db/cards.js";
+import { latestCards, latestEvidence, opponentNewEvidenceCodes, recordResult, saveCard } from "../db/cards.js";
 import { appendEvent } from "../db/events.js";
 import { reconcile, type Outcome } from "./reconcile.js";
 import { validateCard } from "./validate.js";
 
 export interface SubmitOutcome {
   ok: boolean;
-  outcome: Outcome | { kind: "wrong_turn" } | { kind: "card_invalid"; errors: string[] };
+  outcome: Outcome | { kind: "wrong_turn" };
   text: string;
   evidenceMap: Record<string, string>;
 }
 
+export interface SubmitInput {
+  rows?: RowInput[];
+  evidence?: EvidenceInput[];
+  anchor?: Anchor;
+}
+
 const TERMINAL = new Set(["agreed", "needs_human", "abandoned"]);
+
+function anchorsDiffer(expected: Anchor, got: Anchor): boolean {
+  if (
+    expected.repo !== got.repo ||
+    expected.branch !== got.branch ||
+    expected.commit !== got.commit ||
+    expected.env !== got.env
+  ) {
+    return true;
+  }
+  return (
+    expected.client !== undefined &&
+    got.client !== undefined &&
+    expected.client !== got.client
+  );
+}
+
+function formatAnchor(anchor: Anchor): string {
+  const base = `${anchor.repo}@${anchor.branch}@${anchor.commit}/${anchor.env}`;
+  return anchor.client !== undefined ? `${base} client=${anchor.client}` : base;
+}
+
+function invalidText(errors: string[]): string {
+  return `卡片未通过对账：\n${errors.join("\n")}\n请修正后用 debate_post 重提，本轮不换手。`;
+}
 
 export function submitCard(
   db: Database,
   roomId: string,
   side: Side,
-  input: { rows?: RowInput[]; evidence?: EvidenceInput[] },
+  input: SubmitInput,
   now = Date.now(),
 ): SubmitOutcome {
   const room = getRoom(db, roomId);
@@ -27,13 +58,31 @@ export function submitCard(
   if (room.currentTurn !== side || TERMINAL.has(room.state))
     return { ok: false, outcome: { kind: "wrong_turn" }, text: "现在不是你说话，请调用 debate_wait", evidenceMap: {} };
 
+  if (input.anchor && anchorsDiffer(room.anchor, input.anchor)) {
+    db.prepare("update sides set anchor_json = ? where room_id = ? and side = ?").run(
+      JSON.stringify(input.anchor),
+      roomId,
+      side,
+    );
+    appendEvent(db, roomId, "anchor_mismatch", { side, expected: room.anchor, got: input.anchor }, side, now);
+    db.prepare(
+      "update rooms set state = 'needs_human', current_turn = null where id = ? and state in ('turn_p', 'turn_r')",
+    ).run(roomId);
+    return {
+      ok: true,
+      outcome: { kind: "different_question" },
+      text: `版本锚点不一致：你声明的是 ${formatAnchor(input.anchor)}，房间是 ${formatAnchor(room.anchor)}。这不是同一道题，已转人工对齐锚点。`,
+      evidenceMap: {},
+    };
+  }
+
   const validated = validateCard(side, input);
   if (!validated.ok) {
     appendEvent(db, roomId, "card_rejected", { side, errors: validated.errors }, side, now);
     return {
       ok: true,
       outcome: { kind: "invalid", side, errors: validated.errors },
-      text: validated.errors.join("\n"),
+      text: invalidText(validated.errors),
       evidenceMap: {},
     };
   }
@@ -63,8 +112,17 @@ export function submitCard(
     return { ok: true, outcome: result.outcome, text: "", evidenceMap };
   }
 
-  if (result.outcome.kind === "invalid" || result.outcome.kind === "bad_derivation") {
-    return { ok: true, outcome: result.outcome, text: "", evidenceMap };
+  if (result.outcome.kind === "invalid") {
+    return { ok: true, outcome: result.outcome, text: invalidText(result.outcome.errors), evidenceMap };
+  }
+
+  if (result.outcome.kind === "bad_derivation") {
+    return {
+      ok: true,
+      outcome: result.outcome,
+      text: `结论行无法由已对齐的 F/N 推出：${result.outcome.keys.join("、")}。\n请重写结论或补齐缺失的行，本轮不换手。`,
+      evidenceMap,
+    };
   }
 
   advanceTurn(db, roomId, side, now);
@@ -94,15 +152,15 @@ export function concede(
   roomId: string,
   side: Side,
   citedIds: string[],
-  input: { rows?: RowInput[]; evidence?: EvidenceInput[] },
+  input: SubmitInput,
   now = Date.now(),
 ): SubmitOutcome {
-  const allowed = new Set(opponentLatestEvidenceCodes(db, roomId, side));
+  const allowed = new Set(opponentNewEvidenceCodes(db, roomId, side));
   if (citedIds.length === 0) {
     return {
       ok: false,
       outcome: { kind: "wrong_turn" },
-      text: "拒绝：concede 必须引用对方新增的依据编号。若只是补充信息，请用 debate_post。",
+      text: "拒绝：concede 必须引用对方本轮新增的依据编号。若只是补充信息，请用 debate_post。",
       evidenceMap: {},
     };
   }
@@ -111,7 +169,7 @@ export function concede(
     return {
       ok: false,
       outcome: { kind: "wrong_turn" },
-      text: `拒绝：concede 引用的 ${invalid.join("、")} 不存在于对方最新一轮。可用编号：${[...allowed].join(" ") || "（无）"}`,
+      text: `拒绝：concede 引用的 ${invalid.join("、")} 不是对方本轮新增的依据。可用编号：${[...allowed].join(" ") || "（无）"}`,
       evidenceMap: {},
     };
   }

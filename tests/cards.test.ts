@@ -6,6 +6,7 @@ import {
   latestCards,
   latestEvidence,
   opponentLatestEvidenceCodes,
+  opponentNewEvidenceCodes,
   recordResult,
   saveCard,
 } from "../src/db/cards.js";
@@ -121,5 +122,22 @@ describe("cards", () => {
   it("lists opponent evidence codes from the latest card", () => {
     saveCard(db, roomId, "P", card("点击无提示"), 1);
     expect(opponentLatestEvidenceCodes(db, roomId, "R")).toEqual(["E1"]);
+  });
+
+  it("lists only opponent evidence added in its latest round", () => {
+    expect(opponentNewEvidenceCodes(db, roomId, "P")).toEqual([]);
+    saveCard(db, roomId, "P", card("点击无提示"), 1); // E1, round 1
+
+    const mixed = validateCard("R", {
+      evidence: [
+        { ref: "old", type: "repro", locator: "录屏", content: "点击无变化" },
+        { ref: "new", type: "repro", locator: "日志", content: "报错 500" },
+      ],
+      rows: [{ kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["old", "new"] }],
+    });
+    if (!mixed.ok) throw new Error(mixed.errors.join(","));
+    saveCard(db, roomId, "R", mixed.value, 2); // reuses E1, adds E2
+
+    expect(opponentNewEvidenceCodes(db, roomId, "P")).toEqual(["E2"]);
   });
 });
