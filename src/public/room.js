@@ -2,7 +2,17 @@
   "use strict";
 
   const root = document.querySelector(".room");
-  if (!root) return;
+  const serviceDot = document.getElementById("service-dot");
+  const serviceLabel = document.getElementById("service-label");
+  const setService = (cls, text) => {
+    if (serviceDot) serviceDot.className = `dot ${cls}`;
+    if (serviceLabel) serviceLabel.textContent = text;
+  };
+  if (!root) {
+    // The create page has no live stream; the server answered, so say so.
+    setService("ok", "服务在线");
+    return;
+  }
   const roomId = root.dataset.room;
   if (!roomId) return;
 
@@ -559,12 +569,6 @@
   const source = new EventSource(
     `/room/${encodeURIComponent(roomId)}/events?after=${cursor}`,
   );
-  const serviceDot = document.getElementById("service-dot");
-  const serviceLabel = document.getElementById("service-label");
-  const setService = (cls, text) => {
-    if (serviceDot) serviceDot.className = `dot ${cls}`;
-    if (serviceLabel) serviceLabel.textContent = text;
-  };
   source.onopen = () => setService("ok", "服务在线");
   source.onerror = () => setService("degraded", "连接中断");
 
