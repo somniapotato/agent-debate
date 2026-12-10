@@ -90,6 +90,38 @@ describe("reconcile", () => {
     expect(r.outcome.kind).toBe("bad_derivation");
   });
 
+  it("returns bad_derivation for same-key C rows with different derives from individually-agreeing rows", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [
+          row({}),
+          row({ key: "F2", evidence: ["E2"] }),
+          row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] }),
+        ],
+        R: [
+          row({ side: "R" }),
+          row({ side: "R", key: "F2", evidence: ["E2"] }),
+          row({ side: "R", kind: "C", key: "C1", text: "不是 bug", evidence: [], derives: ["F2"] }),
+        ],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1"] });
+  });
+
+  it("returns bad_derivation for cross-key C rows with equal derives and different text", () => {
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({}), row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] })],
+        R: [row({ side: "R" }), row({ side: "R", kind: "C", key: "C2", text: "不是 bug", evidence: [], derives: ["F1"] })],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "bad_derivation", side: "P", keys: ["C1", "C2"] });
+  });
+
   it("returns single_sided for a key only one side submitted", () => {
     const r = reconcile({
       anchorMismatch: false,

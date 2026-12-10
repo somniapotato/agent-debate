@@ -133,6 +133,11 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
         }
       }
     }
+
+    for (const v of verdicts) {
+      if (v.kind !== "C" || v.status !== "conflict") continue;
+      bad.push({ side: "P", key: v.key }, { side: "R", key: v.key });
+    }
   }
   if (bad.length) {
     return {
