@@ -32,6 +32,7 @@ export interface ReconcileInput {
   cards: Record<Side, StoredRow[]>;
   evidence: Map<string, EvidenceRecord>;
   cardErrors?: Partial<Record<Side, string[]>>;
+  ignoredKeys?: Set<string>;
 }
 
 export interface ReconcileResult {
@@ -59,6 +60,7 @@ function rowEvidenceIssue(
 
 export function reconcile(input: ReconcileInput): ReconcileResult {
   const { anchorMismatch, cards, evidence, cardErrors } = input;
+  const ignored = input.ignoredKeys ?? new Set<string>();
 
   if (anchorMismatch) return { outcome: { kind: "different_question" }, rows: [] };
 
@@ -71,7 +73,9 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     P: new Map(cards.P.map((r): [string, StoredRow] => [`${r.kind}:${r.key}`, r])),
     R: new Map(cards.R.map((r): [string, StoredRow] => [`${r.kind}:${r.key}`, r])),
   };
-  const pairKeys = [...new Set([...byPair.P.keys(), ...byPair.R.keys()])];
+  const pairKeys = [...new Set([...byPair.P.keys(), ...byPair.R.keys()])].filter(
+    (pairKey) => !ignored.has(pairKey.slice(pairKey.indexOf(":") + 1)),
+  );
   const verdicts: RowVerdict[] = [];
 
   for (const pairKey of pairKeys) {
@@ -125,6 +129,7 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     const brokenDerivation = (row: StoredRow): boolean =>
       row.derives.length === 0 ||
       row.derives.some((key) => {
+        if (ignored.has(key)) return false;
         const v = verdicts.find((x) => x.key === key);
         return !v || v.kind === "C";
       });
@@ -134,7 +139,9 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
     // the real finding and the aggregation handles it.
     const settled = (row: StoredRow): boolean =>
       !brokenDerivation(row) &&
-      row.derives.every((key) => verdicts.find((x) => x.key === key)?.status === "agree");
+      row.derives.every(
+        (key) => ignored.has(key) || verdicts.find((x) => x.key === key)?.status === "agree",
+      );
 
     for (const side of ["P", "R"] as Side[]) {
       for (const row of cards[side]) {

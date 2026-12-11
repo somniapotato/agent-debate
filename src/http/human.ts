@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Database } from "better-sqlite3";
 import type { Config } from "../config.js";
-import { getRoom, resolveHumanKey } from "../db/rooms.js";
+import { getRoom, resolveHumanKey, dismissKeys } from "../db/rooms.js";
 import { appendEvent, latestOutcome } from "../db/events.js";
 import { latestCards, latestEvidence } from "../db/cards.js";
 import { latestVerdict, saveVerdict, type VerdictChoice } from "../db/verdicts.js";
@@ -18,6 +18,7 @@ interface HumanBody {
   side?: unknown;
   reason?: unknown;
   option?: unknown;
+  keys?: unknown;
 }
 
 type ParsedChoices =
@@ -163,6 +164,23 @@ export function humanRoutes(deps: { db: Database; config: Config }) {
       return c.json({ ok: true });
     }
 
+    if (body.kind === "dismiss") {
+      if (room.state !== "needs_human")
+        return c.json({ error: "只有等待裁决的房间可以忽略未决行" }, 409);
+      const keys = Array.isArray(body.keys)
+        ? body.keys.filter((key): key is string => typeof key === "string")
+        : [];
+      if (keys.length === 0) return c.json({ error: "缺少要忽略的行" }, 400);
+      dismissKeys(deps.db, roomId, keys);
+      const side = body.side === "R" ? "R" : "P";
+      const updated = deps.db
+        .prepare("update rooms set state = ?, current_turn = ? where id = ? and state = 'needs_human'")
+        .run(side === "P" ? "turn_p" : "turn_r", side, roomId);
+      if (updated.changes !== 1) return c.json({ error: "房间已结束，不能再操作" }, 409);
+      appendEvent(deps.db, roomId, "human_dismiss", { keys, side }, actor);
+      return c.json({ ok: true, side });
+    }
+
     if (body.kind === "substitute") {
       if (!OPERABLE_STATES.has(room.state))
         return c.json({ error: "房间已结束，不能再操作" }, 409);
@@ -185,7 +203,21 @@ export function humanRoutes(deps: { db: Database; config: Config }) {
       });
     }
     const outcome = latestOutcome(deps.db, roomId);
-    if (!outcome || outcome.kind !== "norm_gap" || !outcome.keys) return c.json({ kind: "none" });
+    if (!outcome || !outcome.keys) return c.json({ kind: "none" });
+    if (outcome.kind === "unreachable") {
+      const cards = latestCards(deps.db, roomId);
+      const rows = outcome.keys.map((key) => {
+        const p = cards.P.find((row) => row.key === key);
+        const r = cards.R.find((row) => row.key === key);
+        return {
+          key,
+          text: (p ?? r)?.text ?? "",
+          sides: [p ? "P" : null, r ? "R" : null].filter(Boolean),
+        };
+      });
+      return c.json({ kind: "unreachable", keys: outcome.keys, rows });
+    }
+    if (outcome.kind !== "norm_gap") return c.json({ kind: "none", outcome });
     const { question, groups } = buildNormGroups(
       outcome.keys,
       latestCards(deps.db, roomId),

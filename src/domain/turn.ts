@@ -1,6 +1,6 @@
 import type { Database } from "better-sqlite3";
 import type { Anchor, EvidenceInput, RowInput, Side } from "./types.js";
-import { getRoom, advanceTurn, getSideAnchor } from "../db/rooms.js";
+import { getRoom, advanceTurn, getSideAnchor, dismissedKeys } from "../db/rooms.js";
 import { findReplay, latestCards, latestEvidence, opponentNewEvidenceCodes, recordResult, saveCard } from "../db/cards.js";
 import { appendEvent } from "../db/events.js";
 import { reconcile, type Outcome } from "./reconcile.js";
@@ -129,6 +129,7 @@ export function submitCard(
     anchorMismatch: false,
     cards,
     evidence: latestEvidence(db, roomId),
+    ignoredKeys: dismissedKeys(db, roomId),
   });
 
   appendEvent(db, roomId, "reconciled", { side, outcome: result.outcome, rows: result.rows }, "system", now);

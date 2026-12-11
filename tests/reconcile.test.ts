@@ -70,6 +70,32 @@ describe("reconcile", () => {
     expect(r.outcome).toEqual({ kind: "unreachable", keys: ["F1"], axis: "fact" });
   });
 
+  it("drops dismissed rows and their derive targets so the debate can continue", () => {
+    const cards = {
+      P: [
+        row({ key: "F1" }),
+        row({ key: "F2" }),
+        row({ kind: "C" as const, key: "C1", text: "是 bug", evidence: [], derives: ["F1", "F2"] }),
+      ],
+      R: [
+        row({ side: "R" as const, key: "F1" }),
+        row({ side: "R" as const, key: "F2", status: "no-access" as const, evidence: [] }),
+        row({ side: "R" as const, kind: "C" as const, key: "C1", text: "是 bug", evidence: [], derives: ["F1", "F2"] }),
+      ],
+    };
+    const before = reconcile({ anchorMismatch: false, evidence, cards });
+    expect(before.outcome.kind).toBe("unreachable");
+
+    const after = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards,
+      ignoredKeys: new Set(["F2"]),
+    });
+    expect(after.outcome).toEqual({ kind: "aligned" });
+    expect(after.rows.map((v) => v.key)).toEqual(["F1", "C1"]);
+  });
+
   it("returns invalid when an evidence code cannot be resolved", () => {
     const r = reconcile({
       anchorMismatch: false,

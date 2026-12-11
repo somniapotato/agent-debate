@@ -81,6 +81,21 @@ export function getSideAnchor(db: Database, roomId: string, side: Side): Anchor 
   return JSON.parse(row.anchor_json) as Anchor;
 }
 
+export function dismissedKeys(db: Database, roomId: string): Set<string> {
+  const rows = db
+    .prepare("select key from dismissed_rows where room_id = ?")
+    .all(roomId) as Array<{ key: string }>;
+  return new Set(rows.map((row) => row.key));
+}
+
+export function dismissKeys(db: Database, roomId: string, keys: string[]): void {
+  const insert = db.prepare("insert or ignore into dismissed_rows (room_id, key) values (?, ?)");
+  const tx = db.transaction(() => {
+    for (const key of keys) insert.run(roomId, key);
+  });
+  tx();
+}
+
 export function resolveHumanKey(db: Database, roomId: string, key: string): boolean {
   if (!key) return false;
   const row = db
