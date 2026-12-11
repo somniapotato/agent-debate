@@ -87,7 +87,10 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
 
     if (!p || !r) status = "single_sided";
     else if (p.status === "no-access" || r.status === "no-access") status = "unreachable";
-    else if (p.text === r.text && sameSet(p.evidence, r.evidence)) status = "agree";
+    // Agreement is about the claim, not its provenance: two sides can support
+    // the same assertion with different evidence and still be aligned. The
+    // evidence codes stay visible per side in the board and the export.
+    else if (p.text === r.text) status = "agree";
     else status = "conflict";
 
     if ((p && rowEvidenceIssue(p, evidence)) || (r && rowEvidenceIssue(r, evidence))) {

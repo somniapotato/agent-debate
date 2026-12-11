@@ -23,6 +23,19 @@ describe("reconcile", () => {
     expect(r.outcome.kind).toBe("aligned");
   });
 
+  it("treats the same claim supported by different evidence as agreement", () => {
+    const conclusion = row({ kind: "C", key: "C1", text: "是 bug", evidence: [], derives: ["F1"] });
+    const r = reconcile({
+      anchorMismatch: false,
+      evidence,
+      cards: {
+        P: [row({ evidence: ["E1"] }), conclusion],
+        R: [row({ side: "R", evidence: ["E2"] }), { ...conclusion, side: "R" }],
+      },
+    });
+    expect(r.outcome).toEqual({ kind: "aligned" });
+  });
+
   it("returns no_conclusion when facts and norms agree but neither side draws a conclusion", () => {
     const r = reconcile({
       anchorMismatch: false,
