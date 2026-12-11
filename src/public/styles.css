@@ -230,6 +230,12 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   font-size: 13px;
 }
 
+.next-step button {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
 .roomhead-actions button { padding: 4px 10px; font-size: 12px; }
 
 .roomhead-actions a {
