@@ -162,26 +162,6 @@ export function RoomPage(props: {
             <button type="button" class="ghost" data-nudge={room.currentTurn}>复制催促指令</button>
           </p>
         ) : null}
-        {props.consensus ? (
-          <section class="consensus" id="consensus" aria-label="达成的一致">
-            <h2>达成的一致</h2>
-            <p class="conclusion">{props.consensus.conclusion}</p>
-            <dl>
-              {props.consensus.facts.length > 0 ? (
-                <div>
-                  <dt>事实</dt>
-                  <dd>{props.consensus.facts.join("；")}</dd>
-                </div>
-              ) : null}
-              {props.consensus.norms.length > 0 ? (
-                <div>
-                  <dt>规范</dt>
-                  <dd>{props.consensus.norms.join("；")}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </section>
-        ) : null}
         <div id="board" data-after={String(props.latestSeq)}>
           <Board
             room={props.room}
@@ -190,6 +170,7 @@ export function RoomPage(props: {
             status={props.status}
             rowStatus={props.rowStatus}
             presence={props.presence}
+            consensus={props.consensus}
           />
         </div>
         <p class="legend">
