@@ -1,0 +1,12 @@
+node_modules
+data
+.git
+.impeccable
+docs
+.clast
+.superpowers
+.env
+*.db
+*.db-wal
+*.db-shm
+coverage

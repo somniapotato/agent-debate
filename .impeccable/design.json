@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T15:32:09Z",
+  "title": "Design System: debate",
+  "extensions": {
+    "colorMeta": {
+      "aluminium-ground": {
+        "role": "neutral",
+        "displayName": "Aluminium Ground",
+        "canonical": "#f1efe9",
+        "tonalRamp": [
+          "oklch(15% 0.008 91.5)",
+          "oklch(28% 0.008 91.5)",
+          "oklch(41% 0.008 91.5)",
+          "oklch(54% 0.008 91.5)",
+          "oklch(67% 0.008 91.5)",
+          "oklch(80% 0.008 91.5)",
+          "oklch(90% 0.008 91.5)",
+          "oklch(95% 0.008 91.5)"
+        ]
+      },
+      "instrument-black": {
+        "role": "neutral",
+        "displayName": "Instrument Black",
+        "canonical": "#16191c",
+        "tonalRamp": [
+          "oklch(15% 0.008 248.2)",
+          "oklch(28% 0.008 248.2)",
+          "oklch(41% 0.008 248.2)",
+          "oklch(54% 0.008 248.2)",
+          "oklch(67% 0.008 248.2)",
+          "oklch(80% 0.008 248.2)",
+          "oklch(90% 0.008 248.2)",
+          "oklch(95% 0.008 248.2)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#d8d5ce",
+        "tonalRamp": [
+          "oklch(15% 0.010 87.5)",
+          "oklch(28% 0.010 87.5)",
+          "oklch(41% 0.010 87.5)",
+          "oklch(54% 0.010 87.5)",
+          "oklch(67% 0.010 87.5)",
+          "oklch(80% 0.010 87.5)",
+          "oklch(90% 0.010 87.5)",
+          "oklch(95% 0.010 87.5)"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#15181b",
+        "tonalRamp": [
+          "oklch(15% 0.008 248.2)",
+          "oklch(28% 0.008 248.2)",
+          "oklch(41% 0.008 248.2)",
+          "oklch(54% 0.008 248.2)",
+          "oklch(67% 0.008 248.2)",
+          "oklch(80% 0.008 248.2)",
+          "oklch(90% 0.008 248.2)",
+          "oklch(95% 0.008 248.2)"
+        ]
+      },
+      "ink-dim": {
+        "role": "neutral",
+        "displayName": "Ink Dim",
+        "canonical": "#5f6368",
+        "tonalRamp": [
+          "oklch(15% 0.009 253.9)",
+          "oklch(28% 0.009 253.9)",
+          "oklch(41% 0.009 253.9)",
+          "oklch(54% 0.009 253.9)",
+          "oklch(67% 0.009 253.9)",
+          "oklch(80% 0.009 253.9)",
+          "oklch(90% 0.009 253.9)",
+          "oklch(95% 0.009 253.9)"
+        ]
+      },
+      "on-dark": {
+        "role": "neutral",
+        "displayName": "On Dark",
+        "canonical": "#e8e6e1",
+        "tonalRamp": [
+          "oklch(15% 0.007 88.6)",
+          "oklch(28% 0.007 88.6)",
+          "oklch(41% 0.007 88.6)",
+          "oklch(54% 0.007 88.6)",
+          "oklch(67% 0.007 88.6)",
+          "oklch(80% 0.007 88.6)",
+          "oklch(90% 0.007 88.6)",
+          "oklch(95% 0.007 88.6)"
+        ]
+      },
+      "status-agree": {
+        "role": "secondary",
+        "displayName": "Status Agree",
+        "canonical": "#1e7a5a",
+        "tonalRamp": [
+          "oklch(15% 0.098 164.9)",
+          "oklch(28% 0.098 164.9)",
+          "oklch(41% 0.098 164.9)",
+          "oklch(54% 0.098 164.9)",
+          "oklch(67% 0.098 164.9)",
+          "oklch(80% 0.098 164.9)",
+          "oklch(90% 0.098 164.9)",
+          "oklch(95% 0.098 164.9)"
+        ]
+      },
+      "status-conflict": {
+        "role": "secondary",
+        "displayName": "Status Conflict",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "oklch(15% 0.178 28.7)",
+          "oklch(28% 0.178 28.7)",
+          "oklch(41% 0.178 28.7)",
+          "oklch(54% 0.178 28.7)",
+          "oklch(67% 0.178 28.7)",
+          "oklch(80% 0.178 28.7)",
+          "oklch(90% 0.178 28.7)",
+          "oklch(95% 0.178 28.7)"
+        ]
+      },
+      "status-pending": {
+        "role": "tertiary",
+        "displayName": "Status Pending",
+        "canonical": "#8a5300",
+        "tonalRamp": [
+          "oklch(15% 0.109 66.9)",
+          "oklch(28% 0.109 66.9)",
+          "oklch(41% 0.109 66.9)",
+          "oklch(54% 0.109 66.9)",
+          "oklch(67% 0.109 66.9)",
+          "oklch(80% 0.109 66.9)",
+          "oklch(90% 0.109 66.9)",
+          "oklch(95% 0.109 66.9)"
+        ]
+      },
+      "status-unreachable": {
+        "role": "neutral",
+        "displayName": "Status Unreachable",
+        "canonical": "#5b6167",
+        "tonalRamp": [
+          "oklch(15% 0.012 248.1)",
+          "oklch(28% 0.012 248.1)",
+          "oklch(41% 0.012 248.1)",
+          "oklch(54% 0.012 248.1)",
+          "oklch(67% 0.012 248.1)",
+          "oklch(80% 0.012 248.1)",
+          "oklch(90% 0.012 248.1)",
+          "oklch(95% 0.012 248.1)"
+        ]
+      },
+      "live-turn": {
+        "role": "tertiary",
+        "displayName": "Live Turn",
+        "canonical": "#f2a900",
+        "tonalRamp": [
+          "oklch(15% 0.164 77.6)",
+          "oklch(28% 0.164 77.6)",
+          "oklch(41% 0.164 77.6)",
+          "oklch(54% 0.164 77.6)",
+          "oklch(67% 0.164 77.6)",
+          "oklch(80% 0.164 77.6)",
+          "oklch(90% 0.164 77.6)",
+          "oklch(95% 0.164 77.6)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Page Title",
+        "purpose": "The create page's single heading."
+      },
+      "room-title": {
+        "displayName": "Room Title",
+        "purpose": "Topic in the record head."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default page and form text."
+      },
+      "row": {
+        "displayName": "Row",
+        "purpose": "Every assertion row in both columns."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Room id, round, turn, elapsed, keys, evidence, timeline."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Legend, demo badge, event pills, join toggle."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Primary and ghost button labels."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "settle-ease",
+        "value": "cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "The only easing in the system; used for the row settle and notch fill."
+      },
+      {
+        "name": "settle",
+        "value": "140ms",
+        "purpose": "Duration of the 2px retract, notch fill and mark fade when a row reaches agreement."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Removes row transitions and settle animations; the notch switches state directly."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack",
+        "value": "900px",
+        "purpose": "Board stacks to one column; spine and notches disappear; rows wrap instead of truncating."
+      },
+      {
+        "name": "compact",
+        "value": "600px",
+        "purpose": "Page padding drops to 16px; create title drops to 26px."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Service Strip",
+      "kind": "nav",
+      "refersTo": "service-strip",
+      "description": "56px instrument-black bar carrying the wordmark and the service state.",
+      "html": "<header class='ds-strip'><span class='ds-brand'>debate</span><span class='ds-service'><i class='ds-dot'></i>服务在线</span></header>",
+      "css": ".ds-strip { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--instrument-black, #16191c); color: var(--on-dark, #e8e6e1); font-family: var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); } .ds-brand { font-weight: 700; letter-spacing: .04em; font-size: 15px; } .ds-service { display: inline-flex; align-items: center; gap: 8px; font: 12px var(--mono, 'Commit Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; opacity: .82; } .ds-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--status-agree, #1e7a5a); }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink fill, aluminium text; underline on hover, 1px press.",
+      "html": "<button class='ds-btn-primary'>开房间 ▸</button>",
+      "css": ".ds-btn-primary { padding: 8px 16px; border: 1px solid var(--ink, #15181b); border-radius: 2px; background: var(--ink, #15181b); color: var(--ground, #f1efe9); font: 600 14px var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); cursor: pointer; transition: transform .12s; } .ds-btn-primary:hover { text-decoration: underline; text-underline-offset: 3px; } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--ink, #15181b); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: .45; cursor: not-allowed; text-decoration: none; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Transparent with an ink border; used for 记录, 结束, 关闭.",
+      "html": "<button class='ds-btn-ghost'>关闭</button>",
+      "css": ".ds-btn-ghost { padding: 8px 16px; border: 1px solid var(--ink, #15181b); border-radius: 2px; background: transparent; color: var(--ink, #15181b); font: 600 14px var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); cursor: pointer; transition: background .12s, transform .12s; } .ds-btn-ghost:hover { background: rgba(21, 24, 27, .06); text-decoration: underline; text-underline-offset: 3px; } .ds-btn-ghost:active { transform: translateY(1px); } .ds-btn-ghost:focus-visible { outline: 2px solid var(--ink, #15181b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Ground-filled, hairline-stroked field with a 2px ink focus outline.",
+      "html": "<label class='ds-field'>议题<input class='ds-input' value='无反馈点击是否算 bug'></label>",
+      "css": ".ds-field { display: grid; gap: 4px; font-family: var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); font-size: 13px; color: var(--ink-dim, #5f6368); } .ds-input { width: 100%; padding: 8px 12px; border: 1px solid var(--line, #d8d5ce); border-radius: 2px; background: var(--ground, #f1efe9); color: var(--ink, #15181b); font: 15px/1.4 var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); caret-color: var(--ink, #15181b); } .ds-input:focus { outline: 2px solid var(--ink, #15181b); outline-offset: -1px; } .ds-input::placeholder { color: var(--ink-dim, #5f6368); opacity: 1; }"
+    },
+    {
+      "name": "Reconciliation Row",
+      "kind": "custom",
+      "description": "The signature two-column row pair: one shared spine, 28px lines, a 6px notch that fills when a row settles, hatch on conflict.",
+      "html": "<div class='ds-board'><div class='ds-col ds-left'><div class='ds-row ds-agree'><span class='ds-mark'>■</span><span class='ds-kind'>F</span><span class='ds-key'>F2</span><span class='ds-text'>无反馈点击不计入转化</span><span class='ds-ev'>⌗ L12</span></div><div class='ds-row ds-conflict'><span class='ds-mark'>▲</span><span class='ds-kind'>N</span><span class='ds-key'>N1</span><span class='ds-text'>空点击应算作用户意图</span><span class='ds-ev'>⌗ PRD-4</span></div></div><div class='ds-spine'></div><div class='ds-col ds-right'><div class='ds-row ds-agree'><span class='ds-mark'>■</span><span class='ds-kind'>F</span><span class='ds-key'>F2</span><span class='ds-text'>无反馈点击不计入转化</span><span class='ds-ev'>⌗ L12</span></div><div class='ds-row ds-conflict'><span class='ds-mark'>▲</span><span class='ds-kind'>N</span><span class='ds-key'>N1</span><span class='ds-text'>空点击不算用户意图</span><span class='ds-ev'>⌗ TS-2</span></div></div></div>",
+      "css": ".ds-board { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line, #d8d5ce); background: var(--ground, #f1efe9); color: var(--ink, #15181b); font-family: var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); } .ds-col { padding: 16px 12px 24px; min-width: 0; } .ds-spine { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line, #d8d5ce); } .ds-row { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; border-bottom: 1px solid var(--line, #d8d5ce); font-size: 13px; font-variant-numeric: tabular-nums; } .ds-row > * { transition: transform .14s cubic-bezier(.2, .8, .2, 1); } .ds-mark { flex: 0 0 20px; text-align: center; font: 12px var(--mono, 'Commit Mono', ui-monospace, monospace); color: var(--ink-dim, #5f6368); } .ds-agree .ds-mark { color: var(--status-agree, #1e7a5a); } .ds-conflict .ds-mark { color: var(--status-conflict, #b3261e); } .ds-kind { flex: 0 0 20px; color: var(--ink-dim, #5f6368); font: 12px var(--mono, 'Commit Mono', ui-monospace, monospace); text-transform: uppercase; } .ds-key { flex: 0 0 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-dim, #5f6368); font: 12px var(--mono, 'Commit Mono', ui-monospace, monospace); } .ds-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-ev { flex: 0 0 auto; padding: 2px 6px; border: 1px solid var(--line, #d8d5ce); border-radius: 2px; color: var(--ink-dim, #5f6368); font: 11px var(--mono, 'Commit Mono', ui-monospace, monospace); } .ds-conflict { background-image: repeating-linear-gradient(45deg, rgba(179, 38, 30, .14) 0 1px, transparent 1px 6px); } .ds-row::after { content: ''; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border: 1px solid var(--line, #d8d5ce); background-color: transparent; transition: background-color .14s cubic-bezier(.2, .8, .2, 1), border-color .14s cubic-bezier(.2, .8, .2, 1); } .ds-left .ds-row::after { right: -15px; } .ds-right .ds-row::after { left: -15px; } .ds-agree::after { border-color: var(--status-agree, #1e7a5a); background-color: var(--status-agree, #1e7a5a); } .ds-conflict::after { border-color: var(--status-conflict, #b3261e); } .ds-left .ds-agree > * { transform: translateX(2px); } .ds-right .ds-agree > * { transform: translateX(-2px); }"
+    },
+    {
+      "name": "Column Head",
+      "kind": "custom",
+      "description": "32px role row with presence and the 接入命令 toggle.",
+      "html": "<header class='ds-colhead'><span class='ds-role'>P · 我方</span><span class='ds-ch-actions'><button class='ds-join-toggle'>接入命令</button><span class='ds-presence'>✓ 已接入</span></span></header>",
+      "css": ".ds-colhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; border-bottom: 1px solid var(--line, #d8d5ce); font-family: var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); } .ds-role { font: 600 13px var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); color: var(--ink, #15181b); } .ds-ch-actions { display: inline-flex; align-items: center; gap: 12px; } .ds-join-toggle { padding: 2px 8px; border: 1px solid var(--line, #d8d5ce); border-radius: 2px; background: transparent; color: var(--ink-dim, #5f6368); font: 11px var(--mono, 'Commit Mono', ui-monospace, monospace); cursor: pointer; } .ds-join-toggle:hover { color: var(--ink, #15181b); background: rgba(21, 24, 27, .06); } .ds-join-toggle:focus-visible { outline: 2px solid var(--ink, #15181b); outline-offset: 2px; } .ds-presence { display: inline-flex; align-items: center; gap: 8px; font: 12px var(--mono, 'Commit Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--status-agree, #1e7a5a); }"
+    },
+    {
+      "name": "Join Card",
+      "kind": "card",
+      "description": "Square hairline panel holding the copyable MCP command before a side joins.",
+      "html": "<div class='ds-join'><p>把接入命令交给这一侧的 AI</p><pre class='ds-cmd'>claude mcp add --transport http debate-p \"http://localhost:8787/mcp?room=…&amp;token=REDACTED\"</pre><button class='ds-btn-primary'>复制</button></div>",
+      "css": ".ds-join { margin-top: 16px; padding: 16px; border: 1px solid var(--line, #d8d5ce); background: var(--ground, #f1efe9); font-family: var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); } .ds-join p { margin: 0 0 12px; color: var(--ink-dim, #5f6368); font-size: 13px; } .ds-cmd { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line, #d8d5ce); border-radius: 2px; background: #fff; color: var(--ink, #15181b); font: 12px/1.6 var(--mono, 'Commit Mono', ui-monospace, monospace); white-space: pre-wrap; word-break: break-all; } .ds-btn-primary { padding: 8px 16px; border: 1px solid var(--ink, #15181b); border-radius: 2px; background: var(--ink, #15181b); color: var(--ground, #f1efe9); font: 600 14px var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); cursor: pointer; } .ds-btn-primary:hover { text-decoration: underline; text-underline-offset: 3px; } .ds-btn-primary:focus-visible { outline: 2px solid var(--ink, #15181b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Legend",
+      "kind": "custom",
+      "description": "The only explanation of the status notation, under the board behind a hairline.",
+      "html": "<p class='ds-legend'><span class='ds-lg'><i class='ds-lm ds-agree'>■</i>一致</span><span class='ds-lg'><i class='ds-lm ds-conflict'>▲</i>冲突</span><span class='ds-lg'><i class='ds-lm ds-pending'>○</i>待定</span><span class='ds-lg'><i class='ds-lm ds-unreachable'>!</i>不可达</span><span class='ds-lg'><i class='ds-lm ds-overruled'>—</i>未采纳</span><span class='ds-lg'><i class='ds-hatch'></i>45° 斜纹 = 冲突</span></p>",
+      "css": ".ds-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line, #d8d5ce); color: var(--ink-dim, #5f6368); font: 11px var(--mono, 'Commit Mono', ui-monospace, monospace); } .ds-lg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .ds-lm { font: 11px var(--mono, 'Commit Mono', ui-monospace, monospace); font-style: normal; } .ds-lm.ds-agree { color: var(--status-agree, #1e7a5a); } .ds-lm.ds-conflict { color: var(--status-conflict, #b3261e); } .ds-lm.ds-pending { color: var(--status-pending, #8a5300); } .ds-lm.ds-unreachable, .ds-lm.ds-overruled { color: var(--status-unreachable, #5b6167); } .ds-hatch { display: inline-block; width: 20px; height: 10px; border: 1px solid var(--line, #d8d5ce); background-image: repeating-linear-gradient(45deg, rgba(179, 38, 30, .35) 0 1px, transparent 1px 4px); }"
+    },
+    {
+      "name": "Timeline",
+      "kind": "custom",
+      "description": "48px single-line ticker; human events set in ink 600.",
+      "html": "<footer class='ds-timeline'><span class='ds-tl-muted'>时间线</span><span class='ds-event'><span class='ds-tick'>▏</span>14:32:07 P 侧已接入</span><span class='ds-event ds-human'><span class='ds-tick'>▏</span>14:35:41 人工裁决：F2 以 PRD 为准</span></footer>",
+      "css": ".ds-timeline { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 4px; overflow-x: auto; border-top: 1px solid var(--line, #d8d5ce); color: var(--ink-dim, #5f6368); font: 12px var(--mono, 'Commit Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; } .ds-tl-muted { color: var(--ink-dim, #5f6368); } .ds-event { white-space: nowrap; } .ds-human { color: var(--ink, #15181b); font-weight: 600; } .ds-tick { color: var(--line, #d8d5ce); }"
+    },
+    {
+      "name": "Verdict Modal Body",
+      "kind": "custom",
+      "description": "Instrument-black decision drawer shown on the 72% scrim; fieldsets of radio options plus one action row.",
+      "html": "<div class='ds-v-body'><h2>○ 需要你定一句</h2><fieldset class='ds-v-group'><legend>N1 空点击算不算用户意图</legend><label class='ds-v-opt'><input type='radio' name='g1' checked> 以 PRD 为准：不计入</label><label class='ds-v-opt'><input type='radio' name='g1'> 以技术方案为准：计入</label></fieldset><div class='ds-v-actions'><button class='ds-v-submit'>提交裁决</button><button class='ds-v-ghost'>关闭</button></div></div>",
+      "css": ".ds-v-body { width: min(640px, 100%); padding: 28px; border-radius: 2px; background: var(--instrument-black, #16191c); color: var(--on-dark, #e8e6e1); font-family: var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); } .ds-v-body h2 { margin: 0 0 16px; font-size: 18px; line-height: 1.3; } .ds-v-group { min-width: 0; margin: 0 0 14px; padding: 12px; border: 1px solid rgba(232, 230, 225, .28); border-radius: 2px; } .ds-v-group legend { padding: 0 6px; font: 12px 'Commit Mono', ui-monospace, monospace; } .ds-v-opt { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: 14px; line-height: 1.45; cursor: pointer; } .ds-v-opt input { flex: 0 0 auto; width: auto; height: auto; margin: 4px 0 0; padding: 0; accent-color: var(--on-dark, #e8e6e1); } .ds-v-opt input:focus-visible { outline: 2px solid var(--on-dark, #e8e6e1); outline-offset: 2px; } .ds-v-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; } .ds-v-submit { padding: 8px 16px; border: 1px solid var(--on-dark, #e8e6e1); border-radius: 2px; background: var(--on-dark, #e8e6e1); color: var(--instrument-black, #16191c); font: 600 14px var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); cursor: pointer; } .ds-v-submit:hover { text-decoration: underline; text-underline-offset: 3px; } .ds-v-submit:focus-visible { outline: 2px solid var(--on-dark, #e8e6e1); outline-offset: 2px; } .ds-v-ghost { padding: 8px 16px; border: 1px solid rgba(232, 230, 225, .4); border-radius: 2px; background: transparent; color: var(--on-dark, #e8e6e1); font: 600 14px var(--sans, 'Archivo', ui-sans-serif, system-ui, sans-serif); cursor: pointer; } .ds-v-ghost:hover { background: rgba(232, 230, 225, .08); } .ds-v-ghost:focus-visible { outline: 2px solid var(--on-dark, #e8e6e1); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calibration Ledger",
+    "overview": "The room is a measurement record, not a conversation. Two claims arrive from two sides, and the page holds them against one another on a single ruled sheet: same key, same baseline, one spine down the middle. The material is the measurement and calibration print tradition — aluminium-toned paper, hairline rulings, tabular figures, status stamped in a fixed notation. \"High-tech\" here is the precision of the instrument record, not the glow of the instrument panel.\n\nThe ground stays light so the record can be read for minutes at a time. Instrument black is chrome, not a mode: the service strip, the verdict drawer, and the scrim behind it. Density is high and even. Every assertion row is the same height and the same type size; a conclusion earns no larger stage than the fact it rests on. Evidence codes sit in the row that uses them. Nothing important is one hover away.\n\nMotion is scarce by design. Exactly one thing moves — a row settling into agreement — and its path is short enough to read as a mechanical click rather than an animation.",
+    "keyCharacteristics": [
+      "Aluminium ground with black chrome",
+      "Two-channel status (symbol + colour, plus hatch for conflict)",
+      "A central reconciliation spine",
+      "One fixed row rhythm",
+      "Self-hosted Archivo and Commit Mono",
+      "No shadows, no glow, no instrument bezel"
+    ],
+    "rules": [
+      {
+        "name": "The Instrument Black Rule",
+        "body": "#16191C is a surface with a job — service strip, verdict modal, modal scrim. It never becomes the page. There is no dark mode and no dark-by-default state.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Channel Status Rule",
+        "body": "Every status is symbol plus colour: ■ 一致, ▲ 冲突, ○ 待定, ! 不可达, — 未采纳. Conflict adds a 45° hairline hatch so it survives greyscale and colour-blind reading. Colour alone never carries a status.",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Liveness Rule",
+        "body": "#F2A900 is the live-room dot beside the turn label, and nothing else. It is never text, never a button or link colour, and never the sole indicator: the label names the actual state (等待 / P 该说话 / R 该说话), and the dot goes muted in every terminal state.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Row Size Rule",
+        "body": "Assertion text is 13px on a 28px rhythm in every row. Importance is carried by the status mark, never by type size, weight, or colour of the prose.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Record Rule",
+        "body": "Identifiers, values, times, keys and codes set in Commit Mono with tabular numerals. Prose sets in Archivo. A number never appears in the sans face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Self-Hosted Rule",
+        "body": "Both faces ship as local woff2 with their licences beside them. No hosted font stylesheet, no third-party font request at runtime.",
+        "section": "typography"
+      },
+      {
+        "name": "The Spine Rule",
+        "body": "The board is always two equal columns sharing one 1px spine. Same-keyed rows occupy the same position in both columns so the eye can read across; neither column is allowed to win width.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Page Rule",
+        "body": "Verdict, evidence and timeline live on the room page. The only navigation away is the explicit export link.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "No box-shadow, no gradient, no glass. A panel earns separation with a 1px hairline or by sitting on the black scrim — never with a drop shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Two-Corner Rule",
+        "body": "2px on controls, chips, event pills and the modal; 50% on dots; square on panels. No other radius enters the system.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep the page on the aluminium ground (#F1EFE9) and reserve instrument black (#16191C) for the service strip, verdict modal and scrim.",
+      "Do encode every status twice: the fixed glyph (■ ▲ ○ ! —) plus colour, with the 45° hatch additionally marking conflict.",
+      "Do keep every assertion row at 13px text on the 28px rhythm, with the fields in the order mark / kind / key / assertion / evidence.",
+      "Do show evidence codes inside the row that cites them, at 11px mono with the ⌗ prefix.",
+      "Do use 1px hairlines (#D8D5CE) for every separator and 2px radius for every control and panel.",
+      "Do set metadata, keys, codes and times in Commit Mono with tabular numerals.",
+      "Do animate only a resolving row — 2px retract, notch hollow to solid, 140ms cubic-bezier(.2,.8,.2,1) — and remove that motion under prefers-reduced-motion.",
+      "Do self-host Archivo and Commit Mono as woff2.",
+      "Do use standard web controls (button, input, textarea, radio, fieldset) and style only type, colour, density and the spine."
+    ],
+    "donts": [
+      "Don't introduce an instrument bezel, knobs, an LCD, simulated dials, neon glow, or a dark-by-default page.",
+      "Don't use #F2A900 as text, as a link colour, or as the only sign of room state; it is an 8px dot beside a text label.",
+      "Don't scale type by row importance or promote a conclusion above the facts it rests on.",
+      "Don't add shadows, gradients, glass or blur; the only depth cue is the modal scrim.",
+      "Don't collapse evidence into a drawer, a tooltip-only affordance, or a second page.",
+      "Don't add a second textual status badge; the glyph and the spine notch are the two channels of one mark, not two announcements.",
+      "Don't replace the fixed status glyphs with an icon set or emoji; ■ ▲ ○ ! — are the notation, and ⌗ is the evidence marker.",
+      "Don't load fonts from a CDN or ship an icon font."
+    ]
+  }
+}

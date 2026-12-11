@@ -1,1 +1,8 @@
 .clast/
+node_modules/
+data/
+*.db
+*.db-wal
+*.db-shm
+.superpowers/
+.impeccable/review/
