@@ -3,6 +3,8 @@ import type { Database } from "better-sqlite3";
 import { openDatabase } from "../src/db/db.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { createRoom, joinRoom } from "../src/db/rooms.js";
+import { submitCard } from "../src/domain/turn.js";
 
 let db: Database;
 let app: ReturnType<typeof createApp>;
@@ -129,5 +131,30 @@ describe("pages", () => {
     expect(html).toContain('data-side="P"');
     expect(html).toContain('data-side="R"');
     expect(html).toContain('class="spine"');
+  });
+
+  it("puts the consensus panel in the board fragment once agreed", async () => {
+    const created = createRoom(db, {
+      topic: "t",
+      anchor: { repo: "", branch: "", commit: "", env: "" },
+      maxRounds: 4,
+      ttlMs: 60_000,
+    });
+    joinRoom(db, created.room.id, created.tokens.P);
+    joinRoom(db, created.room.id, created.tokens.R);
+    const card = {
+      evidence: [{ ref: "e1", type: "repro" as const, locator: "录屏", content: "点击无变化" }],
+      rows: [
+        { kind: "F" as const, key: "F1", text: "点击无提示", evidenceRefs: ["e1"] },
+        { kind: "C" as const, key: "C1", text: "是 bug", derives: ["F1"] },
+      ],
+    };
+    submitCard(db, created.room.id, "P", card);
+    submitCard(db, created.room.id, "R", card);
+
+    const res = await app.request(`/room/${created.room.id}/board`);
+    const html = await res.text();
+    expect(html).toContain("达成的一致");
+    expect(html).toContain("是 bug");
   });
 });

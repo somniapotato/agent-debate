@@ -1,4 +1,5 @@
 import type { EvidenceRecord, Room, Side, StoredRow } from "../domain/types.js";
+import type { Consensus } from "../domain/consensus.js";
 
 const MARK: Record<string, string> = {
   agree: "■", conflict: "▲", unreachable: "!", single_sided: "○", pending: "○",
@@ -44,11 +45,14 @@ export function Board(props: {
   // `overruled` on the other side's row for the same key.
   rowStatus?: Record<string, string>;
   presence: Record<Side, boolean>;
+  consensus?: Consensus | null;
 }) {
   const sides: Side[] = ["P", "R"];
   const order = unifiedOrder(props.cards);
   return (
-    <div class="board">
+    <>
+      {props.consensus ? <ConsensusPanel consensus={props.consensus} /> : null}
+      <div class="board">
       {sides.map((side) => {
         const rows = new Map(props.cards[side].map((row) => [row.key, row]));
         return (
@@ -116,6 +120,30 @@ export function Board(props: {
         );
       })}
       <div class="spine" aria-hidden="true" />
-    </div>
+      </div>
+    </>
+  );
+}
+
+function ConsensusPanel(props: { consensus: Consensus }) {
+  return (
+    <section class="consensus" id="consensus" aria-label="达成的一致">
+      <h2>达成的一致</h2>
+      <p class="conclusion">{props.consensus.conclusion}</p>
+      <dl>
+        {props.consensus.facts.length > 0 ? (
+          <div>
+            <dt>事实</dt>
+            <dd>{props.consensus.facts.join("；")}</dd>
+          </div>
+        ) : null}
+        {props.consensus.norms.length > 0 ? (
+          <div>
+            <dt>规范</dt>
+            <dd>{props.consensus.norms.join("；")}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </section>
   );
 }
