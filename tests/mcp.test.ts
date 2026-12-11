@@ -36,6 +36,14 @@ describe("mcp text", () => {
     expect(text).toContain("L1");
   });
 
+  it("tells a lone side to wait in the lobby, not that a human is deciding", () => {
+    const created = createRoom(db, { topic: "t", anchor, maxRounds: 4, ttlMs: 1000 });
+    const text = renderBrief(db, created.room.id, "P");
+    expect(text).toContain("还在等双方接入");
+    expect(text).toContain("debate_wait");
+    expect(text).not.toContain("人工阶段");
+  });
+
   it("renders an aligned outcome", () => {
     const card = {
       evidence: [{ ref: "e1", type: "repro" as const, locator: "录屏", content: "点击无变化" }],

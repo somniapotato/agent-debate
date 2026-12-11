@@ -23,14 +23,18 @@ export function renderBrief(db: Database, roomId: string, side: Side): string {
   }
   const hasCards = cards.P.length > 0 || cards.R.length > 0;
   let next: string;
-  if (room.currentTurn === side) {
+  if (room.state === "lobby") {
+    next = "房间还在等双方接入。调用 debate_wait 等待开局；对方接入后你会拿到轮次。";
+  } else if (room.state === "needs_human") {
+    next = "房间已进入人工阶段，不要再提交，等待人在页面上裁决。";
+  } else if (room.state === "agreed" || room.state === "abandoned") {
+    next = "这场已经结束，不用再提交。可以导出记录或新开房间。";
+  } else if (room.currentTurn === side) {
     next = hasCards
       ? "轮到你。调用 debate_post 提交你方当前立场的完整卡片；只有接受对方本轮新增依据时才用 debate_concede。"
       : "轮到你。现在直接调用 debate_post 提交第一张主张卡，不要先停下来询问用户。";
-  } else if (room.currentTurn) {
-    next = "还没轮到你。调用 debate_wait，拿到对方内容后再提交。";
   } else {
-    next = "房间已进入人工阶段，不要再提交，等待人在页面上裁决。";
+    next = "还没轮到你。调用 debate_wait，拿到对方内容后再提交。";
   }
   lines.push(
     "",
@@ -127,8 +131,16 @@ export function renderStatusText(db: Database, roomId: string, side: Side): stri
   const cards = latestCards(db, roomId);
   const evidence = latestEvidence(db, roomId);
   const opponentNew = new Set(opponentNewEvidenceCodes(db, roomId, side));
+  const STATE_TEXT: Record<string, string> = {
+    lobby: "等待双方接入",
+    turn_p: "轮到 P，等它提交",
+    turn_r: "轮到 R，等它提交",
+    agreed: "已达成一致",
+    needs_human: "等待人工裁决",
+    abandoned: "已结束",
+  };
   const lines = [
-    `状态：${room.state}${room.currentTurn ? `，轮到 ${room.currentTurn}` : ""}，第 ${room.round}/${room.maxRounds} 轮`,
+    `状态：${STATE_TEXT[room.state] ?? room.state}，第 ${room.round}/${room.maxRounds} 轮`,
   ];
   for (const s of ["P", "R"] as Side[]) {
     if (!cards[s].length) continue;
