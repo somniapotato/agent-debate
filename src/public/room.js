@@ -299,6 +299,10 @@
     endButton.disabled = true;
     try {
       await postHuman({ kind: "end" });
+      void refresh();
+      // Ending an already-frozen room is a no-op on the server, so open the
+      // terminal record ourselves rather than waiting for an event.
+      void showVerdict("needs_human");
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "结束失败，请重试。");
     } finally {
@@ -318,6 +322,7 @@
         await postHuman({ kind: "end" });
         closeModal();
         void refresh();
+        void showVerdict("needs_human");
       } catch (error) {
         button.disabled = false;
         window.alert(error instanceof Error ? error.message : "结束失败，请重试。");
