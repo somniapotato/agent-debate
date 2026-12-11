@@ -363,7 +363,7 @@
     }
   }
 
-  board.addEventListener("click", async (event) => {
+  root.addEventListener("click", async (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
     const nudge = target.closest("[data-nudge]");
