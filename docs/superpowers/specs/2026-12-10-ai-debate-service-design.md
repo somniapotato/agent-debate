@@ -259,7 +259,7 @@ UPDATE rooms SET current_turn = :next, round = :round
  WHERE id = :id AND current_turn = :side AND state = 'turn_' || :side
 ```
 
-轮次：双方各自提交一次算一轮，上限 4 轮。连续两轮没有任何新依据的一方被标记 `no-new-info`，下一次 `wait` 返回时提示它要么补料要么 `concede`。
+轮次：双方各自提交一次算一轮，上限 20 轮。连续两轮没有任何新依据的一方被标记 `no-new-info`，下一次 `wait` 返回时提示它要么补料要么 `concede`。
 
 ## 8. 数据模型
 
