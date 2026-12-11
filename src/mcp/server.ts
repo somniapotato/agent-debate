@@ -80,7 +80,7 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
     async () => {
       const state = await waitForTurn(ctx.db, ctx.roomId, ctx.side, ctx.config.waitTimeoutMs);
       if (state === "idle")
-        return { content: [{ type: "text", text: `暂时没有轮到你。\n${renderStatusText(ctx.db, ctx.roomId, ctx.side)}\n可继续调用 debate_wait。` }] };
+        return { content: [{ type: "text", text: `暂时没有轮到你。\n${renderStatusText(ctx.db, ctx.roomId, ctx.side)}\n继续调用 debate_wait，不要停下来问我。` }] };
       if (state === "terminal")
         return { content: [{ type: "text", text: `辩论已结束。\n${renderStatusText(ctx.db, ctx.roomId, ctx.side)}` }] };
       return { content: [{ type: "text", text: `【轮到你了 · ${ctx.side}】\n${renderStatusText(ctx.db, ctx.roomId, ctx.side)}` }] };
