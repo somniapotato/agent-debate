@@ -73,6 +73,14 @@ export function resolveToken(db: Database, roomId: string, token: string): Side 
   return r?.side ?? null;
 }
 
+export function getSideAnchor(db: Database, roomId: string, side: Side): Anchor | null {
+  const row = db
+    .prepare("select anchor_json from sides where room_id = ? and side = ?")
+    .get(roomId, side) as { anchor_json: string | null } | undefined;
+  if (!row?.anchor_json) return null;
+  return JSON.parse(row.anchor_json) as Anchor;
+}
+
 export function resolveHumanKey(db: Database, roomId: string, key: string): boolean {
   if (!key) return false;
   const row = db
