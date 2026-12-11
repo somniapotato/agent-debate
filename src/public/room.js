@@ -57,7 +57,9 @@
   const creds = store[roomId] && typeof store[roomId] === "object" ? store[roomId] : {};
   const HUMAN_SIDE = "P";
   const AGENT_KEY = "debate-agent";
-  let agent = localStorage.getItem(AGENT_KEY) === "codex" ? "codex" : "claude";
+  const AGENTS = new Set(["claude", "codex", "pi"]);
+  const storedAgent = localStorage.getItem(AGENT_KEY);
+  let agent = AGENTS.has(storedAgent) ? storedAgent : "claude";
 
   function endpointFor(side) {
     const token = creds[side];
@@ -70,7 +72,9 @@
     const add =
       agent === "codex"
         ? `codex mcp add debate-${side} --url "${url}"`
-        : `claude mcp add --transport http debate-${side} "${url}"`;
+        : agent === "pi"
+          ? `pi mcp add debate-${side} --url "${url}"`
+          : `claude mcp add --transport http debate-${side} "${url}"`;
     return [
       add,
       "",
@@ -358,8 +362,11 @@
     if (!(target instanceof Element)) return;
     const agentButton = target.closest("[data-agent]");
     if (agentButton) {
-      agent = agentButton.dataset.agent === "codex" ? "codex" : "claude";
-      localStorage.setItem(AGENT_KEY, agent);
+      const next = agentButton.dataset.agent;
+      if (next && AGENTS.has(next)) {
+        agent = next;
+        localStorage.setItem(AGENT_KEY, agent);
+      }
       fillCopyBlocks();
       return;
     }

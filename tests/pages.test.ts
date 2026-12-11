@@ -66,6 +66,7 @@ describe("pages", () => {
     expect(html).toContain("等待接入");
     expect(html).toContain("时间线");
     expect(html).toContain('data-agent="codex"');
+    expect(html).toContain('data-agent="pi"');
     expect(html).toContain("Codex");
     expect(html).toContain('data-after="1"');
   });
