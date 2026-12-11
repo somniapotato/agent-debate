@@ -84,12 +84,14 @@ flowchart LR
 ### 5.1 接入
 
 ```bash
-# 你
+# 你（Claude Code）
 claude mcp add --transport http debate-7f3a "https://HOST/mcp?room=room_7f3a&token=TOKEN_P"
 
-# 同事
-claude mcp add --transport http debate-7f3a "https://HOST/mcp?room=room_7f3a&token=TOKEN_R"
+# 同事（Codex，0.175+）
+codex mcp add debate-7f3a --url "https://HOST/mcp?room=room_7f3a&token=TOKEN_R"
 ```
+
+页面每栏带 Claude Code / Codex 切换，复制出来的命令跟着变；两边接的是同一个无状态 MCP 端点。
 
 同时给 agent 一段执行指令：
 
