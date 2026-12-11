@@ -329,6 +329,48 @@ describe("turn orchestration", () => {
     expect(JSON.parse(stored.anchor_json).commit).toBe("other");
   });
 
+  it("compares the two sides' declared anchors when the room has none", () => {
+    const created = createRoom(db, {
+      topic: "t",
+      anchor: { repo: "", branch: "", commit: "", env: "" },
+      maxRounds: 4,
+      ttlMs: 1000,
+    });
+    const id = created.room.id;
+    joinRoom(db, id, created.tokens.P);
+    joinRoom(db, id, created.tokens.R);
+
+    expect(submitCard(db, id, "P", { ...card("点击无提示"), anchor }).outcome.kind).toBe(
+      "single_sided",
+    );
+    const mismatch = submitCard(db, id, "R", {
+      ...card("点击无提示"),
+      anchor: { ...anchor, commit: "other" },
+    });
+    expect(mismatch.outcome.kind).toBe("different_question");
+    expect(mismatch.text).toContain("对方");
+    expect(getRoom(db, id)?.state).toBe("needs_human");
+  });
+
+  it("accepts matching anchors declared by both sides", () => {
+    const created = createRoom(db, {
+      topic: "t",
+      anchor: { repo: "", branch: "", commit: "", env: "" },
+      maxRounds: 4,
+      ttlMs: 1000,
+    });
+    const id = created.room.id;
+    joinRoom(db, id, created.tokens.P);
+    joinRoom(db, id, created.tokens.R);
+
+    submitCard(db, id, "P", { ...card("点击无提示"), anchor });
+    const second = submitCard(db, id, "R", { ...card("点击无提示"), anchor });
+    expect(second.outcome.kind).toBe("aligned");
+    expect(getRoom(db, id)?.state).toBe("agreed");
+  });
+
+
+
   it("times out and returns idle", async () => {
     const res = await waitForTurn(db, roomId, "R", 150);
     expect(res).toBe("idle");

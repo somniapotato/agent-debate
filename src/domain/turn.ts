@@ -1,6 +1,6 @@
 import type { Database } from "better-sqlite3";
 import type { Anchor, EvidenceInput, RowInput, Side } from "./types.js";
-import { getRoom, advanceTurn } from "../db/rooms.js";
+import { getRoom, advanceTurn, getSideAnchor } from "../db/rooms.js";
 import { findReplay, latestCards, latestEvidence, opponentNewEvidenceCodes, recordResult, saveCard } from "../db/cards.js";
 import { appendEvent } from "../db/events.js";
 import { reconcile, type Outcome } from "./reconcile.js";
@@ -35,6 +35,11 @@ function anchorsDiffer(expected: Anchor, got: Anchor): boolean {
     got.client !== undefined &&
     expected.client !== got.client
   );
+}
+
+function isEmptyAnchor(anchor: Anchor | null | undefined): boolean {
+  if (!anchor) return true;
+  return !anchor.repo && !anchor.branch && !anchor.commit && !anchor.env;
 }
 
 function formatAnchor(anchor: Anchor): string {
@@ -74,22 +79,35 @@ export function submitCard(
   if (room.currentTurn !== side || TERMINAL.has(room.state))
     return { ok: false, outcome: { kind: "wrong_turn" }, text: "现在不是你说话，请调用 debate_wait", evidenceMap: {} };
 
-  if (input.anchor && anchorsDiffer(room.anchor, input.anchor)) {
+  if (input.anchor) {
+    const other: Side = side === "P" ? "R" : "P";
+    const otherAnchor = getSideAnchor(db, roomId, other);
+    // The human no longer types the anchor: agents declare their own. Compare
+    // against the opponent's declaration, falling back to a programmatic room anchor.
+    const reference = !isEmptyAnchor(otherAnchor)
+      ? otherAnchor
+      : !isEmptyAnchor(room.anchor)
+        ? room.anchor
+        : null;
+
     db.prepare("update sides set anchor_json = ? where room_id = ? and side = ?").run(
       JSON.stringify(input.anchor),
       roomId,
       side,
     );
-    appendEvent(db, roomId, "anchor_mismatch", { side, expected: room.anchor, got: input.anchor }, side, now);
-    db.prepare(
-      "update rooms set state = 'needs_human', current_turn = null where id = ? and state in ('turn_p', 'turn_r')",
-    ).run(roomId);
-    return {
-      ok: true,
-      outcome: { kind: "different_question" },
-      text: `版本锚点不一致：你声明的是 ${formatAnchor(input.anchor)}，房间是 ${formatAnchor(room.anchor)}。这不是同一道题，已转人工对齐锚点。`,
-      evidenceMap: {},
-    };
+
+    if (reference && anchorsDiffer(reference, input.anchor)) {
+      appendEvent(db, roomId, "anchor_mismatch", { side, expected: reference, got: input.anchor }, side, now);
+      db.prepare(
+        "update rooms set state = 'needs_human', current_turn = null where id = ? and state in ('turn_p', 'turn_r')",
+      ).run(roomId);
+      return {
+        ok: true,
+        outcome: { kind: "different_question" },
+        text: `版本锚点不一致：你声明的是 ${formatAnchor(input.anchor)}，对方是 ${formatAnchor(reference)}。这不是同一道题，已转人工对齐锚点。`,
+        evidenceMap: {},
+      };
+    }
   }
 
   const validated = preview;

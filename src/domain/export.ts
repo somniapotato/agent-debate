@@ -1,5 +1,5 @@
 import type { Database } from "better-sqlite3";
-import { getRoom } from "../db/rooms.js";
+import { getRoom, getSideAnchor } from "../db/rooms.js";
 import { latestCards, latestEvidence } from "../db/cards.js";
 import { listEvents, type EventRecord } from "../db/events.js";
 import { latestVerdict } from "../db/verdicts.js";
@@ -45,10 +45,14 @@ const OUTCOME_LABELS: Record<string, string> = {
   different_question: "锚点不一致",
 };
 
-function anchorText(anchor: Anchor | undefined): string {
+function anchorText(anchor: Anchor | null | undefined): string {
   if (!anchor) return "（缺失）";
   const base = `${anchor.repo} · ${anchor.branch} · ${anchor.commit} · ${anchor.env}`;
   return anchor.client ? `${base} · ${anchor.client}` : base;
+}
+
+function anchorIsEmpty(anchor: Anchor | null | undefined): boolean {
+  return !anchor || (!anchor.repo && !anchor.branch && !anchor.commit && !anchor.env);
 }
 
 function actorLabel(actor: string): string {
@@ -103,7 +107,7 @@ function eventSummary(event: EventRecord): string {
     case "round_limit_reached":
       return `达到轮次上限（第 ${String(p.round ?? "")} 轮）`;
     case "anchor_mismatch":
-      return `锚点不一致：声明 ${anchorText(p.got as Anchor | undefined)}，房间 ${anchorText(
+      return `锚点不一致：声明 ${anchorText(p.got as Anchor | undefined)}，对方 ${anchorText(
         p.expected as Anchor | undefined,
       )}`;
     case "human_verdict": {
@@ -175,11 +179,19 @@ export function exportMarkdown(db: Database, roomId: string): string {
     return submitted === null || submitted < ts;
   };
 
+  const declaredAnchors = (["P", "R"] as Side[])
+    .map((side) => [side, getSideAnchor(db, roomId, side)] as const)
+    .filter(([, anchor]) => !anchorIsEmpty(anchor))
+    .map(([side, anchor]) => `- ${side} 声明：${anchorText(anchor ?? undefined)}`);
+  const anchorLines = anchorIsEmpty(room.anchor)
+    ? declaredAnchors
+    : [`- 锚点：${anchorText(room.anchor)}`];
+
   const lines: string[] = [
     `# ${room.topic}`,
     "",
     `- 房间：${room.id}`,
-    `- 锚点：${anchorText(room.anchor)}`,
+    ...anchorLines,
     `- 状态：${STATE_LABELS[room.state] ?? room.state}`,
     `- 轮次：${room.round}/${room.maxRounds}`,
     "",
