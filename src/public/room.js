@@ -58,8 +58,23 @@
   const HUMAN_SIDE = "P";
   const AGENT_KEY = "debate-agent";
   const AGENTS = new Set(["claude", "codex", "pi"]);
-  const storedAgent = localStorage.getItem(AGENT_KEY);
-  let agent = AGENTS.has(storedAgent) ? storedAgent : "claude";
+  function readAgents() {
+    try {
+      const raw = localStorage.getItem(AGENT_KEY);
+      if (!raw) return { p: "claude", r: "claude" };
+      // Older builds stored a single string; keep it working by applying it to both.
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === "string" && AGENTS.has(parsed)) return { p: parsed, r: parsed };
+      return {
+        p: AGENTS.has(parsed?.p) ? parsed.p : "claude",
+        r: AGENTS.has(parsed?.r) ? parsed.r : "claude",
+      };
+    } catch {
+      return { p: "claude", r: "claude" };
+    }
+  }
+  let agents = readAgents();
+  const agentFor = (side) => agents[side] || "claude";
 
   function endpointFor(side) {
     const token = creds[side];
@@ -69,10 +84,11 @@
   }
 
   function commandWith(side, url) {
+    const current = agentFor(side);
     const add =
-      agent === "codex"
+      current === "codex"
         ? `codex mcp add debate-${side} --url "${url}"`
-        : agent === "pi"
+        : current === "pi"
           ? `pi mcp add debate-${side} --url "${url}"`
           : `claude mcp add --transport http debate-${side} "${url}"`;
     return [
@@ -337,7 +353,9 @@
 
   function fillCopyBlocks() {
     for (const toggle of board.querySelectorAll("[data-agent]")) {
-      toggle.setAttribute("aria-pressed", String(toggle.dataset.agent === agent));
+      const card = toggle.closest("[data-join-card]");
+      const side = card ? card.dataset.joinCard : "";
+      toggle.setAttribute("aria-pressed", String(toggle.dataset.agent === agentFor(side)));
     }
     for (const pre of board.querySelectorAll("pre[data-copy]")) {
       const side = pre.dataset.copy;
@@ -388,9 +406,11 @@
     const agentButton = target.closest("[data-agent]");
     if (agentButton) {
       const next = agentButton.dataset.agent;
-      if (next && AGENTS.has(next)) {
-        agent = next;
-        localStorage.setItem(AGENT_KEY, agent);
+      const card = agentButton.closest("[data-join-card]");
+      const side = card ? card.dataset.joinCard : "";
+      if (next && AGENTS.has(next) && (side === "p" || side === "r")) {
+        agents = { ...agents, [side]: next };
+        localStorage.setItem(AGENT_KEY, JSON.stringify(agents));
       }
       fillCopyBlocks();
       return;
