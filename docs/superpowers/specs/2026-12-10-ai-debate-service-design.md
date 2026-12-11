@@ -156,7 +156,8 @@ evidence = { ref: string, type: "code" | "repro" | "log" | "test" | "doc" | "scr
 
 ```text
 0  锚点比对
-   双方在提交时各自声明 repo / branch / commit / env / client
+   双方可选地声明 repo / branch / commit / env / client
+   不知道版本就省略；不要用「待确认」这类占位符
    与对方已声明的锚点不一致 → different_question
    房间若有人工设定的锚点（API 建房），则先与它比较
    动作：冻结，要求双方对齐版本；不进入对账

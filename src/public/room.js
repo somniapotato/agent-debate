@@ -697,6 +697,13 @@
     return button;
   }
 
+  function newRoomLink() {
+    const link = document.createElement("a");
+    link.href = "/";
+    link.textContent = "新开房间";
+    return link;
+  }
+
   function actions(...children) {
     const row = document.createElement("div");
     row.className = "actions";
@@ -801,14 +808,14 @@
       heading.textContent =
         data.kind === "decided" ? "■ 已锁定 · 人已裁决" : "■ 已锁定 · 一致";
       if (data.kind === "decided") verdictBody.appendChild(decisionBlock(data));
-      verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
+      verdictBody.appendChild(actions(exportLink("导出"), newRoomLink(), closeButton()));
       openModal();
       return;
     }
 
     if (kind === "abandoned") {
       heading.textContent = "○ 已过期 · 房间关闭";
-      verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
+      verdictBody.appendChild(actions(exportLink("导出"), newRoomLink(), closeButton()));
       openModal();
       return;
     }
@@ -823,7 +830,7 @@
     if (data.kind === "decided") {
       heading.textContent = "■ 已锁定 · 人已裁决";
       verdictBody.appendChild(decisionBlock(data));
-      verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
+      verdictBody.appendChild(actions(exportLink("导出"), newRoomLink(), closeButton()));
       openModal();
       return;
     }
@@ -833,7 +840,7 @@
       const note = document.createElement("p");
       note.textContent = "辩论无法继续，见时间线与导出。";
       verdictBody.appendChild(note);
-      verdictBody.appendChild(actions(endAction(), exportLink(), closeButton()));
+      verdictBody.appendChild(actions(endAction(), exportLink(), newRoomLink(), closeButton()));
       openModal();
       return;
     }
@@ -957,7 +964,7 @@
 
     sync();
     verdictBody.appendChild(form);
-    verdictBody.appendChild(actions(exportLink("导出"), closeButton()));
+    verdictBody.appendChild(actions(exportLink("导出"), newRoomLink(), closeButton()));
     openModal();
   }
 
