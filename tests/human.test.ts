@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { expireRooms } from "../src/domain/expiry.js";
 import { latestVerdict } from "../src/db/verdicts.js";
+import { listEvents } from "../src/db/events.js";
 
 const anchor = { repo: "r", branch: "b", commit: "c", env: "e" };
 const config = { ...loadConfig({}), dbPath: ":memory:" };
@@ -352,6 +353,17 @@ describe("human routes", () => {
       choices: [{ key: "N1", option: "P:N1" }],
     });
     expect(res.status).toBe(409);
+  });
+
+  it("treats repeated end as a no-op", async () => {
+    const { room, humanKey } = makeJoinedRoom();
+    const app = makeApp();
+    const first = await postHuman(app, room.id, humanKey, { kind: "end", side: "P" });
+    expect(first.status).toBe(200);
+    const second = await postHuman(app, room.id, humanKey, { kind: "end", side: "P" });
+    expect(second.status).toBe(200);
+    const ends = listEvents(db, room.id, 0).filter((event) => event.type === "human_end");
+    expect(ends).toHaveLength(1);
   });
 
   it("rejects freeze on an abandoned room", async () => {

@@ -151,6 +151,8 @@ export function humanRoutes(deps: { db: Database; config: Config }) {
     if (body.kind === "freeze" || body.kind === "end") {
       if (!OPERABLE_STATES.has(room.state))
         return c.json({ error: "房间已结束，不能再操作" }, 409);
+      // Repeated clicks on 结束 while already waiting for a human are a no-op.
+      if (room.state === "needs_human") return c.json({ ok: true, already: true });
       const updated = deps.db
         .prepare(
           "update rooms set state = 'needs_human', current_turn = null where id = ? and state in ('turn_p','turn_r','needs_human')",

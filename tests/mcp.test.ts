@@ -141,7 +141,7 @@ describe("mcp text", () => {
     expect(text).toContain("对方结论：C1 不是 bug");
   });
 
-  it("rejects a partial version anchor with the Chinese anchor error", async () => {
+  it("ignores a partial version anchor instead of rejecting the card", async () => {
     const server = buildMcpServer({ db, config, roomId, side: "P" });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -156,18 +156,16 @@ describe("mcp text", () => {
           anchor: { repo: "r" },
         },
       });
-      expect(result.isError).toBe(true);
+      expect(result.isError).toBe(false);
       const content = result.content as Array<{ type: string; text?: string }>;
-      expect(content[0]?.text).toBe(
-        "必须声明版本锚点（仓库、分支、commit、环境），否则无法确认双方在讨论同一个版本。",
-      );
+      expect(content[0]?.text).toContain("以下行只有一方提交");
     } finally {
       await client.close();
       await server.close();
     }
   });
 
-  it("rejects a submission without a version anchor", async () => {
+  it("accepts a submission without a version anchor", async () => {
     const server = buildMcpServer({ db, config, roomId, side: "P" });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -181,11 +179,9 @@ describe("mcp text", () => {
           evidence: [{ ref: "e1", type: "repro", locator: "录屏", content: "点击无变化" }],
         },
       });
-      expect(result.isError).toBe(true);
+      expect(result.isError).toBe(false);
       const content = result.content as Array<{ type: string; text?: string }>;
-      expect(content[0]?.text).toBe(
-        "必须声明版本锚点（仓库、分支、commit、环境），否则无法确认双方在讨论同一个版本。",
-      );
+      expect(content[0]?.text).toContain("以下行只有一方提交");
     } finally {
       await client.close();
       await server.close();

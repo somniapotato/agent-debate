@@ -14,7 +14,7 @@ export function renderBrief(db: Database, roomId: string, side: Side): string {
     `议题：${room.topic}`,
     hasAnchor
       ? `锚点（房间设定）：${room.anchor.repo} · ${room.anchor.branch} · commit ${room.anchor.commit} · ${room.anchor.env}${room.anchor.client ? ` · ${room.anchor.client}` : ""}`
-      : "锚点：提交时带上你实际查看的 repo / branch / commit / env，服务端会与对方比较。",
+      : "锚点：确定自己看的版本就带上 repo / branch / commit / env；不确定就省略，不要填「待确认」这类占位符。",
     `你是：${side === "P" ? "P 发起方" : "R 应对方"}`,
     `轮次上限：${room.maxRounds}`,
   ];
