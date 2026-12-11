@@ -69,6 +69,7 @@ describe("pages", () => {
     expect(html).toContain('data-agent="pi"');
     expect(html).toContain("Codex");
     expect(html).toContain('data-after="1"');
+    expect(html).toContain("新开房间");
   });
 
   it("renders the elapsed time and the server-side timeline history", async () => {

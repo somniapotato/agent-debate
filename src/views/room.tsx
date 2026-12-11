@@ -148,6 +148,7 @@ export function RoomPage(props: {
             {operable && (
               <button type="button" class="ghost" data-end>结束</button>
             )}
+            <a class="ghost" href="/">新开房间</a>
           </span>
         </header>
         {!terminal && room.currentTurn && props.cards.P.length === 0 && props.cards.R.length === 0 ? (

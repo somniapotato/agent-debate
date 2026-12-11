@@ -232,6 +232,17 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 
 .roomhead-actions button { padding: 4px 10px; font-size: 12px; }
 
+.roomhead-actions a {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--ink);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.roomhead-actions a:hover { border-color: var(--ink); }
+
 .roomhead-actions button[hidden] { display: none; }
 
 .roomhead h1 {
