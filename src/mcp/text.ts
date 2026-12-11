@@ -39,7 +39,7 @@ export function renderBrief(db: Database, roomId: string, side: Side): string {
   lines.push(
     "",
     "行格式：F 事实（依据 code/repro/log/test/screen）、N 规范（依据 doc，等级 L1-L5）、C 结论（用 derives 指向 F/N）。",
-    "拿不到的材料标 no-access，不要用默认标准替代。",
+    "在标 no-access 之前，先用你自己的工具（读代码、查库、造数据复现、跑测试）尝试获取；确实拿不到时才标 no-access，不要用默认标准替代，也不要把没查当成查不到。",
     "流程：debate_wait → 读对方 → debate_post；只有对方新增依据时才能用 debate_concede。",
     "",
     `下一步：${next}`,

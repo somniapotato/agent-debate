@@ -48,5 +48,6 @@ docker run -p 8787:8787 -e BASE_URL=https://debate.example.com -v debate-data:/d
 
 - F 事实行、N 规范行、C 结论行；C 必须用 derives 指向 F/N。
 - 规范依据分 L1-L5，等级只用于排序选项，不判输赢。
-- 拿不到的材料必须标 `no-access`，不许用默认标准替代。
+- 标 `no-access` 之前先用自己的工具查：读代码、查库、造数据复现、跑测试。房间不限制 agent 执行这些命令，只要求拿到后把依据写进卡片。
+- 确实拿不到的材料必须标 `no-access`，不许用默认标准替代，也不许把"没查"当成"查不到"。
 - 房间 token 即权限边界；两个 token 分别交给两侧的 agent。
