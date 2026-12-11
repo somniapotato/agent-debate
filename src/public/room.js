@@ -56,6 +56,8 @@
   }
   const creds = store[roomId] && typeof store[roomId] === "object" ? store[roomId] : {};
   const HUMAN_SIDE = "P";
+  const AGENT_KEY = "debate-agent";
+  let agent = localStorage.getItem(AGENT_KEY) === "codex" ? "codex" : "claude";
 
   function endpointFor(side) {
     const token = creds[side];
@@ -65,7 +67,15 @@
   }
 
   function commandWith(side, url) {
-    return `claude mcp add --transport http debate-${side} "${url}"\n\n用 debate 工具加入房间：先 debate_brief，然后循环 debate_wait → debate_post。`;
+    const add =
+      agent === "codex"
+        ? `codex mcp add debate-${side} --url "${url}"`
+        : `claude mcp add --transport http debate-${side} "${url}"`;
+    const hint =
+      agent === "codex"
+        ? "在 Codex 里用 debate 工具加入房间：先 debate_brief，然后循环 debate_wait → debate_post。"
+        : "用 debate 工具加入房间：先 debate_brief，然后循环 debate_wait → debate_post。";
+    return `${add}\n\n${hint}`;
   }
 
   async function copyText(text) {
@@ -109,7 +119,8 @@
     area.readOnly = true;
     area.rows = Math.min(7, command.split("\n").length + 1);
     area.setAttribute("aria-label", "接入命令，已选中，按 Cmd 或 Ctrl + C 复制");
-    preview.replaceWith(area);
+    preview.hidden = true;
+    preview.after(area);
     area.focus();
     area.select();
     area.setSelectionRange(0, command.length);
@@ -306,10 +317,18 @@
   }
 
   function fillCopyBlocks() {
+    for (const toggle of board.querySelectorAll("[data-agent]")) {
+      toggle.setAttribute("aria-pressed", String(toggle.dataset.agent === agent));
+    }
     for (const pre of board.querySelectorAll("pre[data-copy]")) {
       const side = pre.dataset.copy;
       const preview = previewFor(side);
       const button = pre.closest(".join-card")?.querySelector("[data-copy-btn]");
+      const card = pre.closest(".join-card");
+      if (card) {
+        for (const revealed of card.querySelectorAll("textarea.copy-reveal")) revealed.remove();
+      }
+      pre.hidden = false;
       pre.textContent =
         preview || "本机没有该房间的凭据。请让创建者重新复制，或重新生成房间。";
       if (button) {
@@ -332,6 +351,13 @@
   board.addEventListener("click", async (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const agentButton = target.closest("[data-agent]");
+    if (agentButton) {
+      agent = agentButton.dataset.agent === "codex" ? "codex" : "claude";
+      localStorage.setItem(AGENT_KEY, agent);
+      fillCopyBlocks();
+      return;
+    }
     const toggle = target.closest("[data-join-toggle]");
     if (toggle) {
       const card = toggle.closest(".column")?.querySelector(".join-card");

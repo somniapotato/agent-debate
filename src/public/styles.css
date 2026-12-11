@@ -422,6 +422,24 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
 
 .join-card p { margin: 0 0 12px; color: var(--ink-dim); font-size: 13px; }
 
+.agent-switch { display: inline-flex; gap: 6px; margin: 0 0 10px; }
+
+.agent-switch button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink-dim);
+  font: 12px var(--sans);
+  cursor: pointer;
+}
+
+.agent-switch button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
 .join-card pre {
   margin: 0 0 12px;
   padding: 12px;

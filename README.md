@@ -11,6 +11,20 @@ npm run dev
 
 打开 `http://localhost:8787`，填一个议题，把左栏的接入命令贴给你的 AI，把右栏的贴给同事的 AI。仓库、分支、commit 由两个 agent 在 `debate_post` 里各自声明；两边锚点不一致时房间会自动冻结，不会在错版本的上下文里继续辩。两边接入后自动开始。
 
+## 接入方式
+
+页面每栏可以在 Claude Code 和 Codex 之间切换，复制出来的命令会跟着变：
+
+```bash
+# Claude Code
+claude mcp add --transport http debate-p "http://HOST/mcp?room=room_7f3a&token=TOKEN_P"
+
+# Codex
+codex mcp add debate-p --url "http://HOST/mcp?room=room_7f3a&token=TOKEN_P"
+```
+
+两边接的是同一个房间，工具名和流程一致。Codex 侧要求 0.175 以上（支持 streamable HTTP 的 `--url`）。
+
 ## 部署
 
 ```bash

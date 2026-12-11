@@ -81,6 +81,10 @@ export function Board(props: {
               hidden={props.presence[side]}
             >
               <p>把接入命令交给这一侧的 AI</p>
+              <div class="agent-switch" role="group" aria-label="这一侧的 AI">
+                <button type="button" data-agent="claude" aria-pressed="true">Claude Code</button>
+                <button type="button" data-agent="codex" aria-pressed="false">Codex</button>
+              </div>
               <pre class="copy" data-copy={`${side.toLowerCase()}`}>等待读取本机凭据…</pre>
               <button type="button" data-copy-btn={side.toLowerCase()}>复制</button>
             </div>
