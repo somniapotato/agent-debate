@@ -369,7 +369,7 @@
     const nudge = target.closest("[data-nudge]");
     if (nudge) {
       const side = nudge.dataset.nudge || "";
-      const text = `现在是 ${side} 的轮次。调用 debate_wait，它会立刻返回轮到你；然后按 debate_brief 的格式用 debate_post 提交完整卡片。提交后继续循环 debate_wait，不要停。`;
+      const text = `现在是 ${side} 的轮次。直接调用 debate_post 提交完整卡片；提交后调用 debate_wait 等对方，不要停。`;
       const ok = await copyText(text);
       if (ok) {
         nudge.textContent = "已复制";

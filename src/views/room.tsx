@@ -151,9 +151,12 @@ export function RoomPage(props: {
             <a class="ghost" href="/">新开房间</a>
           </span>
         </header>
-        {!terminal && room.currentTurn && props.cards.P.length === 0 && props.cards.R.length === 0 ? (
+        {!terminal && room.currentTurn ? (
           <p class="next-step">
-            轮到 {room.currentTurn} 提交主张卡。若这一侧一直没有动静，确认它的 agent 已经加载了 debate 工具，并把接入命令重新发一次。
+            轮到 {room.currentTurn}。
+            {props.cards.P.length === 0 && props.cards.R.length === 0
+              ? "把接入命令发一次，让它提交第一张主张卡。"
+              : "如果它没有继续，复制催促指令发给它。"}
             <button type="button" class="ghost" data-nudge={room.currentTurn}>复制催促指令</button>
           </p>
         ) : null}
