@@ -80,7 +80,7 @@ export function Board(props: {
               data-join-card={side.toLowerCase()}
               hidden={props.presence[side]}
             >
-              <p>把接入命令交给这一侧的 AI</p>
+              <p>把下面整段交给这一侧的 AI，它会自己循环到结束</p>
               <div class="agent-switch" role="group" aria-label="这一侧的 AI">
                 <button type="button" data-agent="claude" aria-pressed="true">Claude Code</button>
                 <button type="button" data-agent="codex" aria-pressed="false">Codex</button>

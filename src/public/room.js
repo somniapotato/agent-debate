@@ -71,11 +71,16 @@
       agent === "codex"
         ? `codex mcp add debate-${side} --url "${url}"`
         : `claude mcp add --transport http debate-${side} "${url}"`;
-    const hint =
-      agent === "codex"
-        ? "在 Codex 里用 debate 工具加入房间：先 debate_brief，然后循环 debate_wait → debate_post。"
-        : "用 debate 工具加入房间：先 debate_brief，然后循环 debate_wait → debate_post。";
-    return `${add}\n\n${hint}`;
+    return [
+      add,
+      "",
+      "接入后由你自己把这场辩论跑完，不要每轮停下来问我：",
+      "1. 如果工具列表里还没有 debate_brief，先重启或重连本会话。",
+      "2. 调用 debate_brief，按它最后一行「下一步」行动。",
+      "3. 轮到你时用 debate_post 提交完整卡片；没轮到时调用 debate_wait，返回 idle 也继续等。",
+      "4. 读到对方的新依据后自己核对，必要时用 debate_concede。",
+      "5. 一直循环，直到 debate_wait 说辩论结束或转入人工裁决。",
+    ].join("\n");
   }
 
   async function copyText(text) {
