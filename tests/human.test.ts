@@ -366,6 +366,20 @@ describe("human routes", () => {
     expect(ends).toHaveLength(1);
   });
 
+  it("dismisses undecidable rows and hands the turn back", async () => {
+    const { room, humanKey } = makeJoinedRoom();
+    const app = makeApp();
+    db.prepare("update rooms set state = 'needs_human', current_turn = null where id = ?").run(room.id);
+    const res = await postHuman(app, room.id, humanKey, {
+      kind: "dismiss",
+      keys: ["F5"],
+      side: "P",
+    });
+    expect(res.status).toBe(200);
+    expect(getRoom(db, room.id)?.state).toBe("turn_p");
+    expect(getRoom(db, room.id)?.currentTurn).toBe("P");
+  });
+
   it("rejects freeze on an abandoned room", async () => {
     const { room, humanKey } = makeJoinedRoom();
     db.prepare("update rooms set state = 'abandoned', current_turn = null where id = ?").run(room.id);

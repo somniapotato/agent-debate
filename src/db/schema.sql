@@ -69,3 +69,9 @@ CREATE TABLE IF NOT EXISTS verdicts (
   decided_by  TEXT,
   decided_at  INTEGER
 );
+
+CREATE TABLE IF NOT EXISTS dismissed_rows (
+  room_id TEXT NOT NULL,
+  key     TEXT NOT NULL,
+  PRIMARY KEY (room_id, key)
+);

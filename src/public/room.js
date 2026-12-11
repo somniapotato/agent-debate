@@ -847,6 +847,39 @@
       return;
     }
 
+    if (data.kind === "unreachable") {
+      heading.textContent = "○ 辩论无法继续 · 有材料拿不到";
+      const rows = Array.isArray(data.rows) ? data.rows : [];
+      for (const row of rows) {
+        const line = document.createElement("p");
+        line.className = "choice";
+        line.textContent = `${row.key} ${row.text}`;
+        verdictBody.appendChild(line);
+      }
+      const note = document.createElement("p");
+      note.className = "muted";
+      note.textContent = "这些行有一方无权访问。补上材料后继续，或忽略它们去比较其余行。";
+      verdictBody.appendChild(note);
+
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.textContent = "忽略这些行并继续";
+      dismiss.addEventListener("click", async () => {
+        dismiss.disabled = true;
+        try {
+          await postHuman({ kind: "dismiss", keys: data.keys });
+          closeModal();
+          void refresh();
+        } catch (err) {
+          dismiss.disabled = false;
+          window.alert(err instanceof Error ? err.message : "提交失败");
+        }
+      });
+      verdictBody.appendChild(actions(dismiss, endAction(), exportLink(), newRoomLink(), closeButton()));
+      openModal();
+      return;
+    }
+
     const groups = Array.isArray(data.groups) ? data.groups : [];
     if (!data || data.kind === "none" || groups.length === 0) {
       const note = document.createElement("p");
