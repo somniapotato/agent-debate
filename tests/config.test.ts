@@ -5,7 +5,7 @@ describe("loadConfig", () => {
   it("uses defaults", () => {
     const cfg = loadConfig({});
     expect(cfg.port).toBe(8787);
-    expect(cfg.maxRounds).toBe(4);
+    expect(cfg.maxRounds).toBe(20);
     expect(cfg.waitTimeoutMs).toBe(60000);
   });
 
