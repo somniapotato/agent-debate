@@ -84,6 +84,7 @@ export function Board(props: {
               <div class="agent-switch" role="group" aria-label="这一侧的 AI">
                 <button type="button" data-agent="claude" aria-pressed="true">Claude Code</button>
                 <button type="button" data-agent="codex" aria-pressed="false">Codex</button>
+                <button type="button" data-agent="pi" aria-pressed="false">Pi</button>
               </div>
               <pre class="copy" data-copy={`${side.toLowerCase()}`}>等待读取本机凭据…</pre>
               <button type="button" data-copy-btn={side.toLowerCase()}>复制</button>

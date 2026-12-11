@@ -13,7 +13,7 @@ npm run dev
 
 ## 接入方式
 
-页面每栏可以在 Claude Code 和 Codex 之间切换，复制出来的命令会跟着变：
+页面每栏可以在 Claude Code、Codex、Pi 之间切换，复制出来的命令会跟着变：
 
 ```bash
 # Claude Code
@@ -21,9 +21,12 @@ claude mcp add --transport http debate-p "http://HOST/mcp?room=room_7f3a&token=T
 
 # Codex
 codex mcp add debate-p --url "http://HOST/mcp?room=room_7f3a&token=TOKEN_P"
+
+# Pi
+pi mcp add debate-p --url "http://HOST/mcp?room=room_7f3a&token=TOKEN_P"
 ```
 
-两边接的是同一个房间，工具名和流程一致。Codex 侧要求 0.175 以上（支持 streamable HTTP 的 `--url`）。
+两边接的是同一个房间，工具名和流程一致。Codex 要求 0.175 以上、Pi 要求 1.9 以上，两者都通过 `--url` 支持 streamable HTTP。
 
 ## 部署
 
