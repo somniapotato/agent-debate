@@ -366,6 +366,21 @@
   board.addEventListener("click", async (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const nudge = target.closest("[data-nudge]");
+    if (nudge) {
+      const side = nudge.dataset.nudge || "";
+      const text = `现在是 ${side} 的轮次。调用 debate_wait，它会立刻返回轮到你；然后按 debate_brief 的格式用 debate_post 提交完整卡片。提交后继续循环 debate_wait，不要停。`;
+      const ok = await copyText(text);
+      if (ok) {
+        nudge.textContent = "已复制";
+        window.setTimeout(() => {
+          nudge.textContent = "复制催促指令";
+        }, 1400);
+      } else {
+        window.prompt("复制这段发给 agent：", text);
+      }
+      return;
+    }
     const agentButton = target.closest("[data-agent]");
     if (agentButton) {
       const next = agentButton.dataset.agent;

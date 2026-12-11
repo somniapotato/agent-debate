@@ -104,11 +104,13 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
       const declared = hasAnchor(anchor) ? anchor : undefined;
       const r = submitCard(ctx.db, ctx.roomId, ctx.side, { rows, evidence, anchor: declared });
       if (!r.ok) return { content: [{ type: "text", text: r.text }], isError: true };
+      const base = r.text || renderOutcome(ctx.db, ctx.roomId, ctx.side, r.outcome, r.evidenceMap);
+      const waiting = ["single_sided", "fact_gap", "no_conclusion"].includes(r.outcome.kind);
       return {
         content: [
           {
             type: "text",
-            text: r.text || renderOutcome(ctx.db, ctx.roomId, ctx.side, r.outcome, r.evidenceMap),
+            text: waiting ? `${base}\n\n下一步：调用 debate_wait 等对方，不要停。` : base,
           },
         ],
         isError: ACTIONABLE_OUTCOMES.has(r.outcome.kind),
