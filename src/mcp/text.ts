@@ -8,20 +8,37 @@ import { latestReconciled } from "../db/events.js";
 export function renderBrief(db: Database, roomId: string, side: Side): string {
   const room = getRoom(db, roomId);
   if (!room) return "房间不存在";
+  const cards = latestCards(db, roomId);
+  const hasAnchor = Boolean(room.anchor.repo || room.anchor.branch || room.anchor.commit || room.anchor.env);
   const lines = [
     `议题：${room.topic}`,
-    `锚点：${room.anchor.repo} · ${room.anchor.branch} · commit ${room.anchor.commit} · ${room.anchor.env}${room.anchor.client ? ` · ${room.anchor.client}` : ""}`,
+    hasAnchor
+      ? `锚点（房间设定）：${room.anchor.repo} · ${room.anchor.branch} · commit ${room.anchor.commit} · ${room.anchor.env}${room.anchor.client ? ` · ${room.anchor.client}` : ""}`
+      : "锚点：提交时带上你实际查看的 repo / branch / commit / env，服务端会与对方比较。",
     `你是：${side === "P" ? "P 发起方" : "R 应对方"}`,
     `轮次上限：${room.maxRounds}`,
   ];
   if (side === "P" && room.hint) {
     lines.push(`发起方方向提示（不参与对账）：${room.hint}`);
   }
+  const hasCards = cards.P.length > 0 || cards.R.length > 0;
+  let next: string;
+  if (room.currentTurn === side) {
+    next = hasCards
+      ? "轮到你。调用 debate_post 提交你方当前立场的完整卡片；只有接受对方本轮新增依据时才用 debate_concede。"
+      : "轮到你。现在直接调用 debate_post 提交第一张主张卡，不要先停下来询问用户。";
+  } else if (room.currentTurn) {
+    next = "还没轮到你。调用 debate_wait，拿到对方内容后再提交。";
+  } else {
+    next = "房间已进入人工阶段，不要再提交，等待人在页面上裁决。";
+  }
   lines.push(
     "",
     "行格式：F 事实（依据 code/repro/log/test/screen）、N 规范（依据 doc，等级 L1-L5）、C 结论（用 derives 指向 F/N）。",
     "拿不到的材料标 no-access，不要用默认标准替代。",
     "流程：debate_wait → 读对方 → debate_post；只有对方新增依据时才能用 debate_concede。",
+    "",
+    `下一步：${next}`,
   );
   return lines.join("\n");
 }
