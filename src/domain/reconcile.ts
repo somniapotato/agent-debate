@@ -115,15 +115,18 @@ export function reconcile(input: ReconcileInput): ReconcileResult {
   const bad: Array<{ side: Side; key: string }> = [];
   let contradictory = false;
   if (bothSubmitted) {
-    // A derivation is only broken when a target is absent, is still single-sided
-    // after both cards landed, or points at another conclusion row. A conflicted
-    // or unreachable target is a real disagreement; leave it to the aggregation
-    // below so fact_gap / norm_gap / unreachable can surface.
+    // A derivation is only broken when a target is absent or points at another
+    // conclusion row. A conflicted, unreachable, or single-sided target is a
+    // real state of the debate; leave it to the aggregation below so
+    // fact_gap / norm_gap / unreachable / single_sided can surface. Treating a
+    // single-sided target as a derivation error deadlocks the room when one
+    // side's conclusion legitimately rests on a fact the other side has not
+    // mirrored yet.
     const brokenDerivation = (row: StoredRow): boolean =>
       row.derives.length === 0 ||
       row.derives.some((key) => {
         const v = verdicts.find((x) => x.key === key);
-        return !v || v.kind === "C" || v.status === "single_sided";
+        return !v || v.kind === "C";
       });
 
     // The contradictory-conclusion scans only make sense once every derive input

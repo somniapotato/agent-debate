@@ -197,7 +197,7 @@ describe("reconcile", () => {
     expect(r.outcome).toEqual({ kind: "fact_gap", keys: ["F1"] });
   });
 
-  it("keeps bad_derivation when a conclusion derives from a single-sided row", () => {
+  it("lets a conclusion resting on a single-sided row reach the aggregation", () => {
     const r = reconcile({
       anchorMismatch: false,
       evidence,
@@ -210,12 +210,7 @@ describe("reconcile", () => {
         R: [row({ side: "R" })],
       },
     });
-    expect(r.outcome).toEqual({
-      kind: "bad_derivation",
-      side: "P",
-      keys: ["C1"],
-      reason: "unresolved_derives",
-    });
+    expect(r.outcome).toEqual({ kind: "single_sided", keys: ["N1", "C1"] });
   });
 
   it("keeps bad_derivation for same-key C rows with different text and different agrees-only derives", () => {
@@ -292,7 +287,7 @@ describe("reconcile", () => {
     expect(r.outcome).toEqual({ kind: "single_sided", keys: ["F1", "C1"] });
   });
 
-  it("reports bad_derivation when a conclusion derives from a single-sided row", () => {
+  it("lets a conclusion follow a single-sided fact into the aggregation", () => {
     const r = reconcile({
       anchorMismatch: false,
       evidence,
@@ -301,12 +296,7 @@ describe("reconcile", () => {
         R: [row({ side: "R" })],
       },
     });
-    expect(r.outcome).toEqual({
-      kind: "bad_derivation",
-      side: "P",
-      keys: ["C1"],
-      reason: "unresolved_derives",
-    });
+    expect(r.outcome).toEqual({ kind: "single_sided", keys: ["F2", "C1"] });
   });
 
   it("does not pair rows that share a key but have different kinds", () => {

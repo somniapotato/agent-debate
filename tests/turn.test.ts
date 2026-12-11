@@ -74,7 +74,7 @@ describe("turn orchestration", () => {
     expect(getRoom(db, roomId)?.currentTurn).toBe("P");
   });
 
-  it("returns actionable text for a bad derivation and keeps the turn", () => {
+  it("lets a conclusion on a side-only fact flow into the aggregation", () => {
     submitCard(db, roomId, "P", card("共同事实"), 1);
     const r = submitCard(
       db,
@@ -90,10 +90,8 @@ describe("turn orchestration", () => {
       },
       1,
     );
-    expect(r.outcome.kind).toBe("bad_derivation");
-    expect(r.text).toContain("结论行无法由已对齐的 F/N 推出：C1");
-    expect(r.text).toContain("本轮不换手");
-    expect(getRoom(db, roomId)?.currentTurn).toBe("R");
+    expect(r.outcome).toEqual({ kind: "single_sided", keys: ["F2"] });
+    expect(getRoom(db, roomId)?.currentTurn).toBe("P");
   });
 
   it("rejects concede without citations", () => {
@@ -174,72 +172,25 @@ describe("turn orchestration", () => {
     expect(getRoom(db, roomId)?.currentTurn).toBe("P");
   });
 
-  it("passes the turn back when only the opponent's conclusion is broken", () => {
-    const docs = (content: string) => [
-      { ref: "d1", type: "doc" as const, locator: "规范", content, level: "L1" as const },
-    ];
-    submitCard(
-      db,
-      roomId,
-      "P",
-      {
-        evidence: [
-          { ref: "e1", type: "repro", locator: "录屏", content: "点击无变化" },
-          ...docs("规范 A"),
-        ],
-        rows: [
-          { kind: "F", key: "F1", text: "点击无提示", evidenceRefs: ["e1"] },
-          { kind: "N", key: "N1", text: "规范 A", evidenceRefs: ["d1"], level: "L1" },
-          { kind: "C", key: "C1", text: "是 bug", derives: ["F1", "N1"] },
-        ],
-      },
-      1,
-    );
-    submitCard(
-      db,
-      roomId,
-      "R",
-      {
-        evidence: [
-          { ref: "e2", type: "repro", locator: "录屏", content: "点击有变化" },
-          ...docs("规范 A"),
-        ],
-        rows: [
-          { kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["e2"] },
-          { kind: "N", key: "N1", text: "规范 A", evidenceRefs: ["d1"], level: "L1" },
-          { kind: "C", key: "C1", text: "是 bug", derives: ["F1", "N1"] },
-        ],
-      },
-      1,
-    );
-    expect(getRoom(db, roomId)?.currentTurn).toBe("P");
-
-    // P 修正事实后撤回 N1，令 R 上一轮的 C1 指向了已不存在于本轮对账里的行。
-    const r = submitCard(
-      db,
-      roomId,
-      "P",
-      {
-        evidence: [
-          { ref: "e1", type: "repro", locator: "录屏", content: "点击有变化" },
-          ...docs("规范 A"),
-        ],
-        rows: [
-          { kind: "F", key: "F1", text: "点击有提示", evidenceRefs: ["e1"] },
-          { kind: "C", key: "C1", text: "是 bug", derives: ["F1"] },
-        ],
-      },
-      1,
-    );
+  it("passes the turn back when the finding is the opponent's conclusion", () => {
+    const conclusionCardFor = (text: string) => ({
+      evidence: [{ ref: "e1", type: "repro" as const, locator: "录屏", content: "点击无变化" }],
+      rows: [
+        { kind: "F" as const, key: "F1", text: "点击无提示", evidenceRefs: ["e1"] },
+        { kind: "C" as const, key: "C1", text, derives: ["F1"] },
+      ],
+    });
+    submitCard(db, roomId, "P", conclusionCardFor("是 bug"), 1);
+    const r = submitCard(db, roomId, "R", conclusionCardFor("不是 bug"), 1);
     expect(r.outcome).toEqual({
       kind: "bad_derivation",
-      side: "R",
+      side: "P",
       keys: ["C1"],
-      reason: "unresolved_derives",
+      reason: "contradictory_conclusions",
     });
     expect(r.text).toBe("对方的结论行需要修正，已把发话权交回对方。");
-    expect(getRoom(db, roomId)?.currentTurn).toBe("R");
-    expect(getRoom(db, roomId)?.state).toBe("turn_r");
+    expect(getRoom(db, roomId)?.currentTurn).toBe("P");
+    expect(getRoom(db, roomId)?.state).toBe("turn_p");
   });
 
   it("replays an identical submission after the turn moved", () => {
