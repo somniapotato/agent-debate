@@ -236,6 +236,35 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   font-size: 12px;
 }
 
+.consensus {
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--ok);
+  background: #fff;
+}
+
+.consensus h2 {
+  margin: 0 0 8px;
+  color: var(--ok);
+  font: 600 12px var(--mono);
+  letter-spacing: .02em;
+}
+
+.consensus .conclusion {
+  margin: 0 0 12px;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.consensus dl { margin: 0; display: grid; gap: 8px; }
+
+.consensus dl > div { display: grid; grid-template-columns: 48px 1fr; gap: 12px; }
+
+.consensus dt { color: var(--ink-dim); font-size: 12px; }
+
+.consensus dd { margin: 0; font-size: 13px; line-height: 1.6; }
+
 .roomhead-actions button { padding: 4px 10px; font-size: 12px; }
 
 .roomhead-actions a {

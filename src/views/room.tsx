@@ -1,4 +1,5 @@
 import type { EvidenceRecord, Room, Side, StoredRow } from "../domain/types.js";
+import type { Consensus } from "../domain/consensus.js";
 import type { EventRecord } from "../db/events.js";
 import { Layout } from "./layout.js";
 import { Board } from "./board.js";
@@ -114,6 +115,7 @@ export function RoomPage(props: {
   latestSeq: number;
   events: EventRecord[];
   verdict: { kind: string; question: string; options: unknown } | null;
+  consensus?: Consensus | null;
   demo?: boolean;
 }) {
   const { room } = props;
@@ -159,6 +161,26 @@ export function RoomPage(props: {
               : "如果它没有继续，复制催促指令发给它。"}
             <button type="button" class="ghost" data-nudge={room.currentTurn}>复制催促指令</button>
           </p>
+        ) : null}
+        {props.consensus ? (
+          <section class="consensus" id="consensus" aria-label="达成的一致">
+            <h2>达成的一致</h2>
+            <p class="conclusion">{props.consensus.conclusion}</p>
+            <dl>
+              {props.consensus.facts.length > 0 ? (
+                <div>
+                  <dt>事实</dt>
+                  <dd>{props.consensus.facts.join("；")}</dd>
+                </div>
+              ) : null}
+              {props.consensus.norms.length > 0 ? (
+                <div>
+                  <dt>规范</dt>
+                  <dd>{props.consensus.norms.join("；")}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
         ) : null}
         <div id="board" data-after={String(props.latestSeq)}>
           <Board

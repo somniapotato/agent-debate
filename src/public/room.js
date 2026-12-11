@@ -825,6 +825,36 @@
     return wrap;
   }
 
+  // Reads the server's mechanical reading of the agreed cards. No model call,
+  // so the modal can only show what the cards actually agreed on.
+  async function appendSummary(container) {
+    try {
+      const response = await fetch(`/room/${encodeURIComponent(roomId)}/summary`);
+      const data = await response.json();
+      const consensus = data && data.consensus;
+      if (!consensus) return;
+      const wrap = document.createElement("div");
+      wrap.className = "decision";
+      const conclusion = document.createElement("p");
+      conclusion.className = "choice";
+      conclusion.textContent = consensus.conclusion || "";
+      wrap.appendChild(conclusion);
+      for (const [label, items] of [
+        ["事实", consensus.facts],
+        ["规范", consensus.norms],
+      ]) {
+        if (!Array.isArray(items) || items.length === 0) continue;
+        const line = document.createElement("p");
+        line.className = "muted";
+        line.textContent = `${label}：${items.join("；")}`;
+        wrap.appendChild(line);
+      }
+      container.appendChild(wrap);
+    } catch {
+      /* the section on the page still carries the summary */
+    }
+  }
+
   async function showVerdict(kind) {
     if (!modal || !verdictBody) return;
     verdictBody.replaceChildren();
@@ -841,6 +871,7 @@
       heading.textContent =
         data.kind === "decided" ? "■ 已锁定 · 人已裁决" : "■ 已锁定 · 一致";
       if (data.kind === "decided") verdictBody.appendChild(decisionBlock(data));
+      await appendSummary(verdictBody);
       verdictBody.appendChild(actions(exportLink("导出"), newRoomLink(), closeButton()));
       openModal();
       return;
@@ -863,6 +894,7 @@
     if (data.kind === "decided") {
       heading.textContent = "■ 已锁定 · 人已裁决";
       verdictBody.appendChild(decisionBlock(data));
+      await appendSummary(verdictBody);
       verdictBody.appendChild(actions(exportLink("导出"), newRoomLink(), closeButton()));
       openModal();
       return;

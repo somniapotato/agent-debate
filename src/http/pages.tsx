@@ -9,6 +9,7 @@ import { latestVerdict } from "../db/verdicts.js";
 import { CreatePage } from "../views/create.js";
 import { RoomPage } from "../views/room.js";
 import { Board } from "../views/board.js";
+import { buildConsensus } from "../domain/consensus.js";
 import type { Side } from "../domain/types.js";
 
 const TERMINAL_STATES = ["agreed", "needs_human", "abandoned"];
@@ -97,6 +98,7 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
       presence,
       latestSeq,
       events,
+      consensus: room.state === "agreed" ? buildConsensus(cards) : null,
     };
   }
 
@@ -112,6 +114,15 @@ export function pageRoutes(deps: { db: Database; config: Config }) {
     if (!room) return c.notFound();
     const data = boardData(room.id);
     return c.html(<Board {...data} />);
+  });
+
+  app.get("/room/:id/summary", (c) => {
+    const roomId = c.req.param("id");
+    const room = getRoom(deps.db, roomId);
+    if (!room) return c.notFound();
+    const consensus =
+      room.state === "agreed" ? buildConsensus(latestCards(deps.db, roomId)) : null;
+    return c.json({ consensus });
   });
 
   app.get("/room/:id/events", (c) => {
