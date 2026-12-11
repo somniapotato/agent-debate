@@ -68,6 +68,55 @@
     return `claude mcp add --transport http debate-${side} "${url}"\n\n用 debate 工具加入房间：先 debate_brief，然后循环 debate_wait → debate_post。`;
   }
 
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    // Plain HTTP on a LAN address is not a secure context, so fall back to
+    // the legacy selection copy before giving up.
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "-1000px";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      area.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      document.body.removeChild(area);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  // Last resort for insecure origins where both clipboard paths are blocked:
+  // show the command in a selected textarea so the user can press Cmd/Ctrl+C.
+  // This is the only place the raw token reaches the DOM, and only on a click
+  // that already tried to copy.
+  function revealCommand(button, command) {
+    const card = button.closest(".join-card");
+    const preview = card ? card.querySelector("pre") : null;
+    if (!preview) return false;
+    const area = document.createElement("textarea");
+    area.className = "copy-reveal";
+    area.value = command;
+    area.readOnly = true;
+    area.rows = Math.min(7, command.split("\n").length + 1);
+    area.setAttribute("aria-label", "接入命令，已选中，按 Cmd 或 Ctrl + C 复制");
+    preview.replaceWith(area);
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, command.length);
+    button.title = "这段命令含接入凭据，只发给你要接入的那一侧。";
+    return true;
+  }
+
   function commandFor(side) {
     const endpoint = endpointFor(side);
     return endpoint ? commandWith(side, endpoint.url) : null;
@@ -303,13 +352,13 @@
         if (button.textContent === text) button.textContent = "复制";
       }, 1200);
     };
-    try {
-      await navigator.clipboard.writeText(command);
+    if (await copyText(command)) {
       showResult("已复制");
-    } catch {
-      // Clipboard needs a secure context; never echo the token into the page.
-      button.title = "复制失败：请用 HTTPS 或 localhost 打开本页，或让创建者重新生成房间。";
-      showResult("复制失败 · 需 HTTPS/localhost 或重新生成房间");
+    } else if (revealCommand(button, command)) {
+      button.textContent = "已选中";
+    } else {
+      button.title = "复制失败：请手动选中上面的命令复制。";
+      showResult("复制失败");
     }
   });
 

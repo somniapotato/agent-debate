@@ -434,6 +434,18 @@ button.ghost:hover { background: rgba(21, 24, 27, .06); }
   word-break: break-all;
 }
 
+.copy-reveal {
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
+  font: 12px/1.6 var(--mono);
+  resize: vertical;
+}
+
 .join-card button { padding: 8px 16px; font-size: 13px; }
 
 .legend {
